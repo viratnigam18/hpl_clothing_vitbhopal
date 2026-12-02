@@ -1,32 +1,95 @@
+import { useEffect, lazy, Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import CartDrawer from './CartDrawer';
+import { ScrollProgressBar } from './MotionPrimitives';
+import { getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
+
+const ScrollScene3D = lazy(() => import('./ScrollScene3D'));
 
 /**
- * Layout — wraps all pages with Navbar, Footer, and page transitions.
+ * Layout — wraps all pages with fixed scroll-synced 3D scene, dark ambient product-page
+ * team atmosphere, scroll progress bar, sticky minimal Navbar, Footer, and CartDrawer.
  */
 export default function Layout() {
   const location = useLocation();
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
+
+  const activeProductSlug = location.pathname.startsWith('/products/')
+    ? location.pathname.slice('/products/'.length)
+    : null;
+  const ambientTheme = getTeamAmbientThemeByProductSlug(activeProductSlug);
+
   return (
-    <div className="min-h-screen flex flex-col bg-bg">
-      <Navbar />
+    <div
+      style={{
+        backgroundColor: ambientTheme ? ambientTheme.darkBase : '#faf9f6',
+        color: ambientTheme ? '#fafafa' : '#111111',
+      }}
+      className="relative min-h-screen flex flex-col transition-colors duration-500"
+    >
+      {/* Rich Dark Ambient Atmospheric Background (on jersey detail pages) */}
+      <AnimatePresence>
+        {ambientTheme && (
+          <motion.div
+            key={ambientTheme.teamSlug}
+            aria-hidden="true"
+            className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            style={{ background: ambientTheme.darkGradient }}
+          >
+            {/* Primary Top-Left Moody Glow */}
+            <div
+              className="absolute -top-36 -left-36 w-[65vw] h-[65vw] max-w-[780px] max-h-[780px] rounded-full blur-[110px]"
+              style={{ background: ambientTheme.glowPrimary }}
+            />
+            {/* Secondary Bottom-Right Ambient Glow */}
+            <div
+              className="absolute -bottom-36 -right-28 w-[60vw] h-[60vw] max-w-[740px] max-h-[740px] rounded-full blur-[120px]"
+              style={{ background: ambientTheme.glowSecondary }}
+            />
+            {/* Subtle vignette fade into deep charcoal/black */}
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(circle at 50% 45%, transparent 35%, rgba(0, 0, 0, 0.45) 100%)',
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <Suspense fallback={null}>
+        <ScrollScene3D accentColor={ambientTheme?.scene3d || null} />
+      </Suspense>
+
+      <ScrollProgressBar accentColor={ambientTheme?.accentBright || null} />
+      <Navbar darkTheme={ambientTheme} />
 
       <AnimatePresence mode="wait">
         <motion.main
           key={location.pathname}
-          className="flex-1"
-          initial={{ opacity: 0, y: 12 }}
+          className="relative z-10 flex-1"
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+          exit={{ opacity: 0, y: -10 }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         >
           <Outlet />
         </motion.main>
       </AnimatePresence>
 
-      <Footer />
+      <Footer darkTheme={ambientTheme} />
+      <CartDrawer />
     </div>
   );
 }

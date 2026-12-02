@@ -1,100 +1,105 @@
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { TEAMS } from '@/data/mockData';
 import SectionReveal from '@/components/SectionReveal';
 
 export default function About() {
   return (
-    <div className="py-12 sm:py-20">
-      <div className="container-hpl max-w-3xl">
+    <div className="py-14 sm:py-24">
+      <div className="container-hpl max-w-4xl">
         <SectionReveal>
-          <div className="text-center mb-16">
+          <div className="pb-10 mb-12 border-b border-[#e5e4df]">
+            <p className="text-[10px] uppercase tracking-[0.22em] text-[#8a8a84] mb-3">
+              VIT Bhopal · Hostel Premier League
+            </p>
             <motion.h1
-              className="text-4xl sm:text-5xl md:text-6xl text-text-primary mb-4"
-              initial={{ opacity: 0, y: 20 }}
+              className="text-3xl sm:text-5xl font-semibold tracking-tight text-[#111111]"
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
+              transition={{ duration: 0.5 }}
             >
-              About <span className="text-gradient-gold">HPL</span>
+              About HPL Clothing
             </motion.h1>
-            <motion.div
-              className="w-16 h-0.5 bg-gold mx-auto"
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{ duration: 0.6, delay: 0.3 }}
-            />
           </div>
         </SectionReveal>
 
-        <SectionReveal delay={0.1}>
-          <div className="space-y-6 text-text-secondary leading-relaxed">
-            <p className="text-lg">
-              The <span className="text-gold font-semibold">HPL (House Premier League)</span> is VIT Bhopal's flagship inter-house sports tournament — a celebration of athleticism, team spirit, and campus pride.
-            </p>
-
-            <p>
-              Seven teams. Seven identities. One league. Each team carries the legacy of its house, competing across multiple sports disciplines throughout the academic year. The HPL isn't just about winning — it's about belonging.
-            </p>
-
-            <p>
-              <span className="text-gold">HPL Clothing</span> is the official merchandise arm of the league. We design and produce premium-quality jerseys, hoodies, tees, and caps for every HPL team, giving students a way to wear their team pride on and off the field.
-            </p>
-
-            <p>
-              Every piece of merch is designed with attention to detail — from the team colors to the fabric quality. Because when you wear your team's jersey, you're not just wearing a shirt. You're making a statement.
-            </p>
+        <SectionReveal delay={0.08}>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 mb-16">
+            <div className="md:col-span-4">
+              <p className="text-[11px] uppercase tracking-[0.18em] text-[#8a8a84]">
+                The Manifesto
+              </p>
+            </div>
+            <div className="md:col-span-8 space-y-5 text-sm sm:text-base text-[#52524e] leading-relaxed">
+              <p className="text-[#111111] font-medium">
+                The HPL (Hostel Premier League) is VIT Bhopal's flagship inter-house sports tournament — a celebration of athleticism, team spirit, and campus pride.
+              </p>
+              <p>
+                Seven teams. Seven identities. One league. Each team carries the legacy of its house, competing across multiple sports disciplines throughout the academic year.
+              </p>
+              <p>
+                <strong className="text-[#111111] font-medium">HPL Clothing</strong> is the official merchandise arm of the league. We design and produce made-to-order jerseys across three athletic silhouettes so every student can wear their house colors on and off the field.
+              </p>
+            </div>
           </div>
         </SectionReveal>
 
         {/* The 7 Teams */}
-        <SectionReveal delay={0.2}>
-          <div className="mt-16 p-8 rounded-2xl bg-bg-card border border-white/5">
-            <h2 className="text-2xl text-text-primary mb-6 text-center">
-              The <span className="text-gradient-gold">7 Teams</span>
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
-                { name: 'Kabini Lynx', color: '#8E44AD' },
-                { name: 'Ken Cheetahs', color: '#E67E22' },
-                { name: 'Shimsha Panthers', color: '#2C3E50' },
-                { name: 'Tons Tigers', color: '#F39C12' },
-                { name: 'Orsang Leopards', color: '#C0392B' },
-                { name: 'Arkavati Lions', color: '#2980B9' },
-                { name: 'Harangi Jaguars', color: '#27AE60' },
-              ].map((team) => (
-                <div
-                  key={team.name}
-                  className="flex items-center gap-3 p-3 rounded-lg hover:bg-white/3 transition-colors"
+        <SectionReveal delay={0.14}>
+          <div className="bg-white/90 backdrop-blur-xs border border-[#e5e4df] p-7 sm:p-10 mb-14">
+            <div className="flex items-center justify-between pb-6 mb-6 border-b border-[#e5e4df]">
+              <h2 className="text-xl sm:text-2xl font-semibold text-[#111111]">
+                The 7 Houses
+              </h2>
+              <span className="text-[10px] uppercase tracking-[0.18em] text-[#8a8a84]">
+                Official House Roster
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {TEAMS.map((team) => (
+                <Link
+                  key={team.id}
+                  to={`/teams/${team.slug}`}
+                  className="flex items-center justify-between p-4 bg-[#faf9f6] border border-[#e5e4df] hover:border-[#111111] transition-colors group"
                 >
-                  <span
-                    className="w-4 h-4 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: team.color }}
-                  />
-                  <span className="text-text-primary font-medium text-sm">
-                    {team.name}
+                  <div className="flex items-center gap-3">
+                    <span
+                      className="w-3 h-3 rounded-full flex-shrink-0"
+                      style={{ backgroundColor: team.color_hex }}
+                    />
+                    <span className="text-sm font-medium text-[#111111]">
+                      {team.name}
+                    </span>
+                  </div>
+                  <span className="text-xs text-[#8a8a84] group-hover:text-[#111111] transition-colors">
+                    →
                   </span>
-                </div>
+                </Link>
               ))}
             </div>
           </div>
         </SectionReveal>
 
-        {/* CTA */}
-        <SectionReveal delay={0.3}>
-          <div className="mt-12 text-center">
-            <p className="text-text-muted text-sm mb-4">
-              For full fixtures, results, and league standings
-            </p>
+        {/* Official HPL Site */}
+        <SectionReveal delay={0.2}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-7 bg-white border border-[#e5e4df]">
+            <div>
+              <p className="text-sm font-medium text-[#111111]">
+                Official League Fixtures & Standings
+              </p>
+              <p className="text-xs text-[#8a8a84] mt-0.5">
+                Follow live scores, schedules, and house points on the main HPL portal.
+              </p>
+            </div>
             <a
               href="https://www.hplvitbhopal.site"
-              className="inline-flex items-center gap-2 text-gold hover:text-gold-bright transition-colors text-sm font-semibold"
               target="_blank"
               rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#111111] text-white text-xs uppercase tracking-[0.16em] font-medium hover:bg-[#2c2c2a] transition-colors whitespace-nowrap"
             >
-              Visit Official HPL Site (hplvitbhopal.site)
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+              <span>Visit hplvitbhopal.site</span>
+              <span>↗</span>
             </a>
           </div>
         </SectionReveal>

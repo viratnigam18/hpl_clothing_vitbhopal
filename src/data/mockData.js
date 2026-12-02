@@ -185,7 +185,7 @@ export const PRODUCT_VARIANTS = PRODUCTS.flatMap((product) =>
 export const DROPS = [
   {
     id: '1',
-    title: 'Season 3 Drop',
+    title: 'Official League Drop',
     ends_at: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(), // 3 days from now
     is_active: true,
   },

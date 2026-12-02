@@ -1,16 +1,47 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useCartStore } from '@/store/cartStore';
 import TeamWardrobe from './TeamWardrobe';
 
 /**
- * Navbar — fixed glass-dark nav with HPL logo, nav links, and Teams wardrobe trigger.
- * Mobile hamburger → slide-out drawer.
+ * Navbar — sticky minimal editorial header that transitions background on scroll,
+ * adapts to dark mode on team jersey pages, and includes Cart badge & mobile drawer.
  */
-export default function Navbar() {
+export default function Navbar({ darkTheme = null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
+
+  const items = useCartStore((s) => s.items);
+  const openCart = useCartStore((s) => s.openCart);
+  const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
+
+  const isDark = Boolean(darkTheme);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolled(window.scrollY > 18);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [mobileOpen]);
 
   const navLinks = [
     { to: '/', label: 'Home' },
@@ -20,189 +51,355 @@ export default function Navbar() {
 
   const isActive = (path) => location.pathname === path;
 
+  const headerStyle = isDark
+    ? scrolled
+      ? 'bg-[#09090b]/88 backdrop-blur-md border-b border-white/10 shadow-[0_4px_24px_rgba(0,0,0,0.45)]'
+      : 'bg-[#09090b]/55 backdrop-blur-xs border-b border-white/5'
+    : scrolled
+      ? 'bg-[#faf9f6]/92 backdrop-blur-md border-b border-[#e5e4df] shadow-[0_1px_12px_rgba(0,0,0,0.03)]'
+      : 'bg-[#faf9f6]/70 backdrop-blur-xs border-b border-transparent';
+
   return (
     <>
-      <nav
-        className="fixed top-0 left-0 right-0 glass-dark z-[100] h-16"
-        role="navigation"
-        aria-label="Main navigation"
+      <header
+        className={`fixed top-0 left-0 right-0 z-[100] h-16 transition-all duration-300 ${headerStyle}`}
       >
-        <div className="container-hpl h-full flex items-center justify-between">
-          {/* Logo + Name */}
+        <nav
+          className="container-hpl h-full flex items-center justify-between gap-4"
+          role="navigation"
+          aria-label="Main navigation"
+        >
+          {/* Left: Brand */}
           <Link
             to="/"
-            className="flex items-center gap-2.5 no-underline"
+            className="flex items-center gap-3 no-underline group"
             id="nav-logo"
           >
             <img
               src="/images/hpl_logo.png"
               alt="HPL Logo"
-              className="h-9 w-auto object-contain"
-              style={{ maxWidth: 40 }}
+              className="h-8 w-auto object-contain"
+              style={{ maxWidth: 36 }}
             />
-            <span className="hidden sm:block font-heading text-sm tracking-widest uppercase text-text-primary">
-              HPL <span className="text-gold">Clothing</span>
+            <span
+              className={`font-heading text-xs sm:text-sm font-semibold tracking-[0.2em] uppercase transition-colors ${
+                isDark ? 'text-white' : 'text-[#111111]'
+              }`}
+            >
+              HPL Clothing
             </span>
           </Link>
 
-          {/* Desktop nav links */}
-          <div className="hidden md:flex items-center gap-8">
+          {/* Center: Desktop nav links */}
+          <div className="hidden md:flex items-center gap-9">
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
                 id={`nav-${link.label.toLowerCase()}`}
-                className={`
-                  relative text-sm uppercase tracking-wider font-medium
-                  transition-colors duration-200 no-underline
-                  ${isActive(link.to)
-                    ? 'text-gold'
-                    : 'text-text-secondary hover:text-text-primary'
-                  }
-                `}
+                className={`relative text-[11px] uppercase tracking-[0.18em] font-medium transition-colors duration-200 py-1 ${
+                  isDark
+                    ? isActive(link.to)
+                      ? 'text-white'
+                      : 'text-white/70 hover:text-white'
+                    : isActive(link.to)
+                      ? 'text-[#111111]'
+                      : 'text-[#6c6c67] hover:text-[#111111]'
+                }`}
               >
                 {link.label}
                 {isActive(link.to) && (
-                  <motion.div
-                    className="absolute -bottom-1 left-0 right-0 h-0.5 bg-gold rounded-full"
+                  <motion.span
+                    className={`absolute bottom-0 left-0 right-0 h-[1.5px] ${
+                      isDark ? 'bg-white' : 'bg-[#111111]'
+                    }`}
                     layoutId="nav-underline"
-                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   />
                 )}
               </Link>
             ))}
 
-            {/* Wardrobe trigger */}
             <button
-              className="relative text-sm uppercase tracking-wider font-medium
-                         text-text-secondary hover:text-gold transition-colors duration-200
-                         flex items-center gap-1.5"
+              type="button"
               onClick={() => setWardrobeOpen(true)}
               id="nav-wardrobe"
+              className={`text-[11px] uppercase tracking-[0.18em] font-medium transition-colors flex items-center gap-2 ${
+                isDark
+                  ? 'text-white/70 hover:text-white'
+                  : 'text-[#6c6c67] hover:text-[#111111]'
+              }`}
             >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 2a3 3 0 0 0-3 3c0 .7.3 1.3.7 1.8L2 15a2 2 0 0 0 1.2 2.6c.3.1.5.1.8.1h16a2 2 0 0 0 2-2c0-.3 0-.5-.1-.8l-7.7-8.2c.4-.5.7-1.1.7-1.8a3 3 0 0 0-3-3z" />
-              </svg>
               <span>Wardrobe</span>
-              <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/30 tracking-tight leading-none">
+              <span
+                className={`text-[9px] uppercase tracking-[0.12em] px-1.5 py-0.5 border ${
+                  isDark
+                    ? 'border-white/15 bg-white/10 text-white/85'
+                    : 'border-[#e5e4df] bg-white text-[#52524e]'
+                }`}
+              >
                 Soon
               </span>
             </button>
 
-            {/* Official HPL Site Link */}
             <a
               href="https://www.hplvitbhopal.site"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs uppercase tracking-wider font-semibold px-3 py-1.5 rounded-full border border-gold/30 text-gold hover:bg-gold hover:text-bg transition-all duration-200 no-underline flex items-center gap-1.5"
               id="nav-official-site"
+              className={`text-[11px] uppercase tracking-[0.18em] font-medium transition-colors flex items-center gap-1 ${
+                isDark
+                  ? 'text-white/70 hover:text-white'
+                  : 'text-[#6c6c67] hover:text-[#111111]'
+              }`}
             >
               <span>HPL Site</span>
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
-                <polyline points="15 3 21 3 21 9" />
-                <line x1="10" y1="14" x2="21" y2="3" />
-              </svg>
+              <span className="text-[10px]">↗</span>
             </a>
           </div>
 
-          {/* Mobile hamburger */}
-          <button
-            className="md:hidden p-2 text-text-secondary hover:text-gold transition-colors"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            id="nav-hamburger"
-          >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              {mobileOpen ? (
-                <>
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </>
-              ) : (
-                <>
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <line x1="3" y1="12" x2="21" y2="12" />
-                  <line x1="3" y1="18" x2="21" y2="18" />
-                </>
-              )}
-            </svg>
-          </button>
-        </div>
-      </nav>
+          {/* Right: Cart & Mobile Hamburger */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={openCart}
+              id="nav-cart"
+              aria-label={`Open shopping bag, ${totalCount} items`}
+              className={`relative inline-flex items-center gap-2 px-3 py-1.5 border transition-colors ${
+                isDark
+                  ? 'border-white/20 bg-white/10 hover:border-white/50 text-white'
+                  : 'border-[#e5e4df] bg-white hover:border-[#111111] text-[#111111]'
+              }`}
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <path d="M16 10a4 4 0 0 1-8 0" />
+              </svg>
+              <span className="text-[11px] uppercase tracking-[0.14em] font-medium hidden sm:inline">
+                Bag
+              </span>
+              <motion.span
+                key={totalCount}
+                initial={{ scale: 0.72 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 480, damping: 20 }}
+                className={`min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-semibold transition-colors ${
+                  isDark
+                    ? totalCount > 0
+                      ? 'bg-white text-[#0a0a0a]'
+                      : 'bg-white/15 text-white/80'
+                    : totalCount > 0
+                      ? 'bg-[#111111] text-white'
+                      : 'bg-[#f2f1ec] text-[#52524e]'
+                }`}
+              >
+                {totalCount}
+              </motion.span>
+            </button>
 
-      {/* Mobile drawer */}
+            {/* Mobile hamburger */}
+            <button
+              type="button"
+              className={`md:hidden w-9 h-9 border flex items-center justify-center transition-colors ${
+                isDark
+                  ? 'border-white/20 bg-white/10 text-white'
+                  : 'border-[#e5e4df] bg-white text-[#111111]'
+              }`}
+              onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+              id="nav-hamburger"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                {mobileOpen ? (
+                  <>
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </>
+                ) : (
+                  <>
+                    <line x1="3" y1="7" x2="21" y2="7" />
+                    <line x1="3" y1="12" x2="21" y2="12" />
+                    <line x1="3" y1="17" x2="21" y2="17" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
+        </nav>
+      </header>
+
+      {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileOpen && (
-          <>
-            {/* Backdrop */}
+          <div className="fixed inset-0 z-[199] md:hidden">
             <motion.div
-              className="fixed inset-0 bg-black/60 z-[199] md:hidden"
+              className="fixed inset-0 bg-black/45 backdrop-blur-xs"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileOpen(false)}
             />
-            {/* Drawer */}
             <motion.div
-              className="fixed top-0 right-0 bottom-0 w-64 bg-bg-card border-l border-gold/10 z-[200] md:hidden flex flex-col pt-20 px-6 gap-6"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile menu"
+              className={`fixed top-0 right-0 bottom-0 w-72 border-l z-[200] flex flex-col justify-between p-6 pt-5 ${
+                isDark
+                  ? 'bg-[#0b0b0e] border-white/12 text-white'
+                  : 'bg-[#faf9f6] border-[#e5e4df] text-[#111111]'
+              }`}
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
             >
-              {navLinks.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className={`
-                    text-lg uppercase tracking-wider font-heading no-underline
-                    ${isActive(link.to) ? 'text-gold' : 'text-text-secondary'}
-                  `}
+              <div>
+                <div
+                  className={`flex items-center justify-between pb-4 mb-2 border-b ${
+                    isDark ? 'border-white/12' : 'border-[#e5e4df]'
+                  }`}
+                >
+                  <span
+                    className={`text-[10px] uppercase tracking-[0.2em] font-medium ${
+                      isDark ? 'text-white/50' : 'text-[#8a8a84]'
+                    }`}
+                  >
+                    Menu
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMobileOpen(false)}
+                    className={`w-9 h-9 border flex items-center justify-center ${
+                      isDark
+                        ? 'border-white/15 bg-white/10 text-white'
+                        : 'border-[#e5e4df] bg-white text-[#111111]'
+                    }`}
+                    aria-label="Close mobile menu"
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div
+                  className={`flex flex-col divide-y ${
+                    isDark ? 'divide-white/10' : 'divide-[#e5e4df]'
+                  }`}
+                >
+                  {navLinks.map((link) => (
+                    <Link
+                      key={link.to}
+                      to={link.to}
+                      className={`py-4 text-sm uppercase tracking-[0.18em] font-medium flex items-center justify-between ${
+                        isDark
+                          ? isActive(link.to)
+                            ? 'text-white'
+                            : 'text-white/65'
+                          : isActive(link.to)
+                            ? 'text-[#111111]'
+                            : 'text-[#6c6c67]'
+                      }`}
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      <span>{link.label}</span>
+                      {isActive(link.to) && (
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isDark ? 'bg-white' : 'bg-[#111111]'
+                          }`}
+                        />
+                      )}
+                    </Link>
+                  ))}
+
+                  <button
+                    type="button"
+                    className={`py-4 text-sm uppercase tracking-[0.18em] font-medium text-left flex items-center justify-between ${
+                      isDark
+                        ? 'text-white/65 hover:text-white'
+                        : 'text-[#6c6c67] hover:text-[#111111]'
+                    }`}
+                    onClick={() => {
+                      setMobileOpen(false);
+                      setWardrobeOpen(true);
+                    }}
+                  >
+                    <span>Wardrobe</span>
+                    <span
+                      className={`text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 border ${
+                        isDark
+                          ? 'border-white/15 bg-white/10 text-white/80'
+                          : 'border-[#e5e4df] bg-white text-[#52524e]'
+                      }`}
+                    >
+                      Soon
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`py-4 text-sm uppercase tracking-[0.18em] font-medium text-left flex items-center justify-between ${
+                      isDark ? 'text-white' : 'text-[#111111]'
+                    }`}
+                    onClick={() => {
+                      setMobileOpen(false);
+                      openCart();
+                    }}
+                  >
+                    <span>Shopping Bag</span>
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 ${
+                        isDark
+                          ? 'bg-white text-[#0a0a0a]'
+                          : 'bg-[#111111] text-white'
+                      }`}
+                    >
+                      {totalCount}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className={`pt-6 border-t space-y-3 ${
+                  isDark ? 'border-white/12' : 'border-[#e5e4df]'
+                }`}
+              >
+                <a
+                  href="https://www.hplvitbhopal.site"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`w-full py-3 border text-xs uppercase tracking-[0.16em] font-medium flex items-center justify-center gap-2 transition-colors ${
+                    isDark
+                      ? 'border-white/40 text-white hover:bg-white hover:text-[#0a0a0a]'
+                      : 'border-[#111111] text-[#111111] hover:bg-[#111111] hover:text-white'
+                  }`}
                   onClick={() => setMobileOpen(false)}
                 >
-                  {link.label}
-                </Link>
-              ))}
-
-              {/* Wardrobe button in mobile drawer */}
-              <button
-                className="text-lg uppercase tracking-wider font-heading text-text-secondary hover:text-gold transition-colors text-left flex items-center justify-between"
-                onClick={() => {
-                  setMobileOpen(false);
-                  setWardrobeOpen(true);
-                }}
-              >
-                <span>Wardrobe</span>
-                <span className="text-[10px] font-sans font-bold px-2 py-0.5 rounded-full bg-gold/20 text-gold border border-gold/30">
-                  Coming Soon
-                </span>
-              </button>
-
-              {/* Official HPL Site Link */}
-              <a
-                href="https://www.hplvitbhopal.site"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm uppercase tracking-wider font-semibold text-gold flex items-center justify-between no-underline pt-3 border-t border-white/10"
-                onClick={() => setMobileOpen(false)}
-              >
-                <span>HPL Official Site</span>
-                <span>↗</span>
-              </a>
+                  <span>HPL Official Site</span>
+                  <span>↗</span>
+                </a>
+                <p
+                  className={`text-[10px] uppercase tracking-[0.16em] text-center ${
+                    isDark ? 'text-white/45' : 'text-[#8a8a84]'
+                  }`}
+                >
+                  VIT Bhopal · Official Store
+                </p>
+              </div>
             </motion.div>
-          </>
+          </div>
         )}
       </AnimatePresence>
 
-      {/* Spacer so content doesn't hide behind fixed nav */}
+      {/* Spacer for fixed nav */}
       <div className="h-16" />
 
       {/* Team Wardrobe Modal */}
-      <TeamWardrobe
-        isOpen={wardrobeOpen}
-        onClose={() => setWardrobeOpen(false)}
-      />
+      <TeamWardrobe isOpen={wardrobeOpen} onClose={() => setWardrobeOpen(false)} />
     </>
   );
 }

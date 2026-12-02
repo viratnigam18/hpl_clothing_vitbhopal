@@ -4,11 +4,14 @@ import { motion } from 'framer-motion';
 import { useProduct } from '@/hooks/useProduct';
 import { useProducts } from '@/hooks/useProducts';
 import { formatPrice, JERSEY_STYLES } from '@/data/mockData';
+import { getTeamAmbientTheme, getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
+import { useCartStore } from '@/store/cartStore';
 import ImageGallery from '@/components/ImageGallery';
 import SizePicker from '@/components/SizePicker';
 import JerseyStylePicker from '@/components/JerseyStylePicker';
-import PaymentModal from '@/components/PaymentModal';
 import MagneticButton from '@/components/MagneticButton';
+import PaymentModal from '@/components/PaymentModal';
+import QuickViewModal from '@/components/QuickViewModal';
 import ProductCard from '@/components/ProductCard';
 import SectionReveal from '@/components/SectionReveal';
 
@@ -16,253 +19,342 @@ export default function ProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { product, loading } = useProduct(slug);
+  const addItem = useCartStore((s) => s.addItem);
 
   const [selectedStyle, setSelectedStyle] = useState('cricket');
-  const [selectedSize, setSelectedSize] = useState(null);
-  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
-
-  // Get related products from the same team
-  const teamSlug = product?.team?.slug;
-  const { products: relatedProducts } = useProducts({
-    teamSlug: teamSlug || undefined,
+  const [selectedSize, setSelectedSize] = useState('L');
+  const [isBagHovered, setIsBagHovered] = useState(false);
+  const [paymentModalState, setPaymentModalState] = useState({
+    isOpen: false,
+    product: null,
+    style: null,
+    size: 'L',
   });
-  const moreFromTeam = relatedProducts.filter((p) => p.slug !== slug).slice(0, 6);
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+
+  const { products: allProducts } = useProducts();
+  const otherProducts = allProducts.filter((p) => p.slug !== slug).slice(0, 4);
 
   if (loading) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-gold/30 border-t-gold rounded-full animate-spin" />
+        <div className="w-7 h-7 border border-white/20 border-t-white rounded-full animate-spin" />
       </div>
     );
   }
 
   if (!product) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center">
-        <p className="text-text-muted text-lg">Product not found</p>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 text-white">
+        <p className="text-sm text-white/70">Product not found</p>
+        <button
+          type="button"
+          onClick={() => navigate('/shop')}
+          className="px-6 py-3 bg-white text-[#0a0a0a] text-xs uppercase tracking-[0.16em] font-medium"
+        >
+          Back to Shop
+        </button>
       </div>
     );
   }
 
   const selectedVariant = product.variants?.find((v) => v.size === selectedSize);
   const canBuy = selectedVariant && selectedVariant.stock_qty > 0 && !!selectedStyle;
-  const teamColor = product.team?.color_hex || '#d4af37';
-  const selectedStyleObj = JERSEY_STYLES.find((s) => s.id === selectedStyle) || JERSEY_STYLES[0];
+  const ambientTheme =
+    getTeamAmbientTheme(product.team?.slug) || getTeamAmbientThemeByProductSlug(slug);
+  const teamGlow = ambientTheme?.accentBright || '#ffffff';
+  const selectedStyleObj =
+    JERSEY_STYLES.find((s) => s.id === selectedStyle) || JERSEY_STYLES[0];
+
+  const handleAddToBag = () => {
+    if (!canBuy) return;
+    addItem(product, selectedStyleObj, selectedSize, 1, true);
+  };
 
   const handleBuyNow = () => {
     if (!canBuy) return;
-    setIsPaymentOpen(true);
+    setPaymentModalState({
+      isOpen: true,
+      product,
+      style: selectedStyleObj,
+      size: selectedSize,
+    });
   };
 
   return (
-    <div className="py-8 sm:py-12">
+    <div className="py-8 sm:py-14 text-white">
       <div className="container-hpl">
         {/* Breadcrumb */}
-        <nav className="mb-8 text-sm text-text-muted" aria-label="Breadcrumb">
+        <nav
+          className="mb-8 text-[11px] uppercase tracking-[0.14em] text-white/55 flex items-center gap-2"
+          aria-label="Breadcrumb"
+        >
           <button
+            type="button"
             onClick={() => navigate('/shop')}
-            className="hover:text-gold transition-colors"
+            className="hover:text-white transition-colors"
           >
             Shop
           </button>
-          <span className="mx-2">/</span>
+          <span>/</span>
           {product.team && (
             <>
               <button
+                type="button"
                 onClick={() => navigate(`/teams/${product.team.slug}`)}
-                className="hover:text-gold transition-colors"
+                className="hover:text-white transition-colors"
               >
                 {product.team.name}
               </button>
-              <span className="mx-2">/</span>
+              <span>/</span>
             </>
           )}
-          <span className="text-text-secondary">{product.name}</span>
+          <span className="text-white font-medium truncate">{product.name}</span>
         </nav>
 
-        {/* Product layout */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-16">
-          {/* Left: Image Gallery */}
+        {/* Product Main Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16 items-start">
+          {/* Left: Gallery */}
           <motion.div
-            className="relative"
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6 }}
+            className="lg:col-span-6"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45 }}
           >
-            <div className="relative">
-              <ImageGallery images={product.images || []} />
-              {selectedStyleObj && (
-                <div className="absolute top-3 left-3 pointer-events-none z-10 px-3 py-1.5 rounded-full bg-black/80 backdrop-blur-md border border-white/10 text-xs font-semibold text-text-primary flex items-center gap-2 shadow-lg">
-                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: teamColor }} />
-                  <span>{selectedStyleObj.name}</span>
-                </div>
-              )}
-            </div>
+            <ImageGallery
+              key={product.id}
+              images={product.images || []}
+              accentTheme={ambientTheme}
+            />
           </motion.div>
 
-          {/* Right: Product Info */}
+          {/* Right: Info */}
           <motion.div
-            className="flex flex-col"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
+            className="lg:col-span-6 lg:sticky lg:top-24 flex flex-col"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08 }}
           >
-            {/* Team badge link */}
             {product.team && (
               <button
+                type="button"
                 onClick={() => navigate(`/teams/${product.team.slug}`)}
-                className="flex items-center gap-2 mb-4 w-fit group"
+                style={
+                  ambientTheme
+                    ? {
+                        backgroundColor: ambientTheme.surfaceActive,
+                        borderColor: ambientTheme.borderTint,
+                      }
+                    : undefined
+                }
+                className="inline-flex items-center gap-2 px-3 py-1.5 border mb-4 w-fit backdrop-blur-md transition-colors hover:border-white/50"
               >
                 <span
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: teamColor }}
+                  className="w-2 h-2 rounded-full"
+                  style={{
+                    backgroundColor: teamGlow,
+                    boxShadow: `0 0 10px ${teamGlow}`,
+                  }}
                 />
-                <span className="text-text-muted text-xs uppercase tracking-wider group-hover:text-gold transition-colors">
+                <span className="text-[10px] uppercase tracking-[0.18em] font-medium text-white">
                   {product.team.name}
                 </span>
               </button>
             )}
 
-            {/* Name */}
-            <h1 className="text-3xl sm:text-4xl text-text-primary mb-2 normal-case">
-              {product.name}
-            </h1>
+            <div
+              className="flex items-baseline justify-between gap-4 pb-5 border-b"
+              style={{ borderColor: ambientTheme?.borderSubtle || 'rgba(255,255,255,0.12)' }}
+            >
+              <h1 className="text-2xl sm:text-4xl font-semibold text-white">
+                {product.name}
+              </h1>
+              <span className="text-xl sm:text-2xl font-semibold text-white whitespace-nowrap">
+                {formatPrice(product.price)}
+              </span>
+            </div>
 
-            {/* Price */}
-            <p className="text-gold font-heading text-3xl mb-6">
-              {formatPrice(product.price)}
-            </p>
-
-            {/* Description */}
-            <p className="text-text-secondary text-sm leading-relaxed mb-6">
+            <p className="text-sm text-white/75 leading-relaxed py-5">
               {product.description}
             </p>
 
-            {/* Style Picker (3 options: Cricket Collar, Football Without Collar, Basketball Sleeveless) */}
+            {/* Style Picker */}
             <div className="mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-text-primary text-sm font-semibold uppercase tracking-wider">
-                  Select Jersey Style
+              <div className="flex items-center justify-between mb-2.5">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/90">
+                  01 · Select Cut
                 </p>
-                {selectedStyleObj && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/30">
-                    {selectedStyleObj.tag}
-                  </span>
-                )}
+                <span className="text-xs font-medium" style={{ color: teamGlow }}>
+                  {selectedStyleObj.shortName}
+                </span>
               </div>
               <JerseyStylePicker
                 styles={JERSEY_STYLES}
                 selected={selectedStyle}
                 onSelect={setSelectedStyle}
-                teamColor={teamColor}
+                accentTheme={ambientTheme}
               />
             </div>
 
             {/* Size Picker */}
-            <div className="mb-6">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-text-primary text-sm font-semibold uppercase tracking-wider">
-                  Select Size
+            <div className="mb-7">
+              <div className="flex items-center justify-between mb-2.5">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/90">
+                  02 · Select Size
                 </p>
-                {selectedSize && (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-gold/15 text-gold border border-gold/30">
-                    Size: {selectedSize}
-                  </span>
-                )}
+                <span className="text-xs font-medium" style={{ color: teamGlow }}>
+                  {selectedSize ? `Size ${selectedSize}` : 'Select a size'}
+                </span>
               </div>
               <SizePicker
                 variants={product.variants || []}
                 selected={selectedSize}
                 onSelect={setSelectedSize}
+                accentTheme={ambientTheme}
               />
-              {!selectedSize && (
-                <p className="text-text-muted text-xs mt-2">
-                  Please select a size to continue
-                </p>
-              )}
             </div>
 
-            {/* Buy Now */}
-            <div className="mt-auto flex flex-col gap-3">
-              <MagneticButton
-                variant="primary"
-                className="w-full sm:w-auto text-base py-3.5"
-                onClick={handleBuyNow}
-                disabled={!canBuy}
-                id="product-buy-now"
-              >
-                {!selectedSize
-                  ? 'Select a Size'
-                  : selectedVariant?.stock_qty === 0
-                    ? 'Out of Stock'
-                    : `Buy Now — ₹400 →`
-                }
-              </MagneticButton>
-              <p className="text-text-muted text-xs">
-                {selectedStyleObj && selectedSize ? (
-                  <>
-                    Selected: <span className="text-gold font-medium">{selectedStyleObj.name}</span> in size <span className="text-gold font-medium">{selectedSize}</span>. Direct UPI Scan & Pay with automated email confirmation.
-                  </>
-                ) : (
-                  <>Instant UPI Scan & Pay (₹400) · Hostel Delivery · Email Confirmation.</>
-                )}
-              </p>
+            {/* Actions */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <MagneticButton
+                  type="button"
+                  variant="primary"
+                  onClick={handleAddToBag}
+                  onMouseEnter={() => setIsBagHovered(true)}
+                  onMouseLeave={() => setIsBagHovered(false)}
+                  disabled={!canBuy}
+                  id="product-add-to-bag"
+                  style={
+                    ambientTheme
+                      ? {
+                          backgroundColor: '#ffffff',
+                          color: '#0a0a0a',
+                          borderColor: ambientTheme.accentBright,
+                          borderWidth: '1px',
+                          boxShadow: isBagHovered
+                            ? ambientTheme.hoverGlow
+                            : `0 0 22px -6px ${ambientTheme.glowPrimary}`,
+                        }
+                      : undefined
+                  }
+                  className="w-full py-4 font-semibold transition-shadow duration-300"
+                >
+                  {!selectedSize
+                    ? 'Select a Size'
+                    : selectedVariant?.stock_qty === 0
+                      ? 'Out of Stock'
+                      : `Add to Bag · ${formatPrice(product.price)}`}
+                </MagneticButton>
+                <button
+                  type="button"
+                  onClick={handleBuyNow}
+                  disabled={!canBuy}
+                  id="product-buy-now"
+                  style={
+                    ambientTheme
+                      ? {
+                          backgroundColor: ambientTheme.surfaceGlass,
+                          borderColor: ambientTheme.borderTint,
+                        }
+                      : undefined
+                  }
+                  className="w-full py-4 backdrop-blur-md text-white border text-xs uppercase tracking-[0.18em] font-medium hover:bg-white/[0.14] hover:border-white/60 transition-colors disabled:opacity-40"
+                >
+                  Buy Now (Direct UPI)
+                </button>
+              </div>
 
-              {/* Policy & Delivery Disclaimer */}
-              <div className="p-3.5 rounded-xl bg-gold/10 border border-gold/30 text-xs space-y-1.5 mt-1">
-                <div className="flex items-center gap-1.5 text-gold font-bold uppercase tracking-wider text-[11px]">
-                  <span>⚠️</span>
-                  <span>Important Terms & Delivery Policy</span>
-                </div>
-                <p className="text-text-secondary text-[11px] leading-relaxed">
-                  • <strong className="text-text-primary">No Refund & Return Policy:</strong> Every jersey is custom printed to order. No refunds, returns, or size cancellations once confirmed.
+              <div
+                className="p-4 backdrop-blur-md border text-[11px] text-white/75 space-y-1.5 leading-relaxed"
+                style={{
+                  backgroundColor: ambientTheme?.surfaceGlass || 'rgba(255,255,255,0.04)',
+                  borderColor: ambientTheme?.borderSubtle || 'rgba(255,255,255,0.12)',
+                }}
+              >
+                <p className="text-[10px] uppercase tracking-[0.16em] font-semibold text-white flex items-center gap-2">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: teamGlow }}
+                  />
+                  <span>Terms & Hostel Delivery</span>
                 </p>
-                <p className="text-text-secondary text-[11px] leading-relaxed">
-                  • <strong className="text-text-primary">Delivery Timeline:</strong> Takes <strong className="text-gold font-bold">at least 7–10 days</strong> to verify your UPI payment and get it delivered directly to your hostel room.
+                <p>
+                  • <strong className="text-white font-medium">Made to Order:</strong> No refunds, cancellations, or returns once confirmed.
+                </p>
+                <p>
+                  • <strong className="text-white font-medium">Delivery:</strong> Verified and delivered to your VIT Bhopal hostel room in 7–10 days.
                 </p>
               </div>
             </div>
 
-            {/* Product meta */}
-            <div className="mt-8 pt-6 border-t border-white/5 space-y-2 text-xs text-text-muted">
-              <p>Category: <span className="text-text-secondary">Official HPL Merchandise</span></p>
-              <p>Available Styles: <span className="text-text-secondary">01 Collared (Polo) · 02 Round-Neck (Collarless) · 03 Sleeveless</span></p>
-              <p>Selected Option: <span className="text-gold font-medium">{selectedStyleObj?.fullName || selectedStyleObj?.name}</span></p>
-              <p>Sizes available: <span className="text-text-secondary">S · M · L · XL · XXL · 2XL · 3XL</span></p>
+            {/* Meta */}
+            <div
+              className="mt-7 pt-5 border-t space-y-1.5 text-xs text-white/55"
+              style={{ borderColor: ambientTheme?.borderSubtle || 'rgba(255,255,255,0.12)' }}
+            >
+              <p>Collection: <span className="text-white">Official HPL Collection</span></p>
+              <p>Selected Silhouette: <span className="text-white">{selectedStyleObj?.fullName}</span></p>
+              <p>Available Sizes: <span className="text-white">S · M · L · XL · XXL · 2XL · 3XL</span></p>
             </div>
           </motion.div>
         </div>
 
-        {/* Payment Modal */}
-        <PaymentModal
-          isOpen={isPaymentOpen}
-          onClose={() => setIsPaymentOpen(false)}
-          product={product}
-          selectedStyle={selectedStyleObj}
-          selectedSize={selectedSize}
-        />
-
-        {/* ====== MORE FROM THIS TEAM ====== */}
-        {moreFromTeam.length > 0 && (
-          <SectionReveal className="mt-16 sm:mt-24">
-            <h2 className="text-2xl sm:text-3xl text-text-primary mb-8">
-              More from{' '}
-              <span style={{ color: teamColor }}>
-                {product.team?.name}
-              </span>
-            </h2>
-            <div className="flex gap-5 overflow-x-auto pb-4 hide-scrollbar snap-x snap-mandatory">
-              {moreFromTeam.map((p, i) => (
-                <div
+        {/* Explore Other House Kits */}
+        {otherProducts.length > 0 && (
+          <SectionReveal className="mt-20 pt-14 border-t border-white/12">
+            <div className="flex items-end justify-between mb-8">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-white/50 mb-1.5">
+                  More From The Archive
+                </p>
+                <h2 className="text-2xl sm:text-3xl font-semibold text-white">
+                  Other House Kits
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/shop')}
+                className="text-xs uppercase tracking-[0.16em] text-white/70 hover:text-white underline underline-offset-4 transition-colors"
+              >
+                View All →
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
+              {otherProducts.map((p, i) => (
+                <ProductCard
                   key={p.id}
-                  className="flex-shrink-0 w-[220px] sm:w-[260px] snap-start"
-                >
-                  <ProductCard product={p} index={i} />
-                </div>
+                  product={p}
+                  index={i}
+                  dark
+                  onQuickView={setQuickViewProduct}
+                />
               ))}
             </div>
           </SectionReveal>
         )}
+
+        <PaymentModal
+          isOpen={paymentModalState.isOpen}
+          onClose={() => setPaymentModalState((prev) => ({ ...prev, isOpen: false }))}
+          product={paymentModalState.product}
+          selectedStyle={paymentModalState.style}
+          selectedSize={paymentModalState.size}
+        />
+
+        <QuickViewModal
+          product={quickViewProduct}
+          isOpen={!!quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+          onProceedToPayment={(p, s, sz) =>
+            setPaymentModalState({
+              isOpen: true,
+              product: p,
+              style: s,
+              size: sz || 'L',
+            })
+          }
+        />
       </div>
     </div>
   );

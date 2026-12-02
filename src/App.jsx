@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import Layout from '@/components/Layout';
+import IntroPreloader from '@/components/IntroPreloader';
+import TeamTransitionOverlay from '@/components/TeamTransitionOverlay';
 import Home from '@/pages/Home';
 import Shop from '@/pages/Shop';
 import TeamPage from '@/pages/TeamPage';
@@ -29,9 +32,21 @@ function AnimatedRoutes() {
 }
 
 export default function App() {
+  const [revealed, setRevealed] = useState(false);
+
   return (
-    <BrowserRouter>
-      <AnimatedRoutes />
-    </BrowserRouter>
+    <>
+      <IntroPreloader onRevealStart={() => setRevealed(true)} />
+      <motion.div
+        initial={false}
+        animate={{ scale: revealed ? 1 : 1.012 }}
+        transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <BrowserRouter>
+          <TeamTransitionOverlay />
+          <AnimatedRoutes />
+        </BrowserRouter>
+      </motion.div>
+    </>
   );
 }
