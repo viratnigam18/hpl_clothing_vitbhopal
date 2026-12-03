@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { formatPrice, JERSEY_STYLES } from '@/data/mockData';
+import { DEFAULT_JERSEY_STYLE, formatPrice } from '@/data/mockData';
 import { useCartStore } from '@/store/cartStore';
 import { useTransitionStore } from '@/store/transitionStore';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -212,7 +212,7 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
 
   const handleQuickAdd = (e, product) => {
     e.stopPropagation();
-    addItem(product, JERSEY_STYLES[0], 'L', 1, false);
+    addItem(product, DEFAULT_JERSEY_STYLE, 'L', 1, false);
     setAddedSlug(product.slug);
     setTimeout(() => setAddedSlug(null), 1400);
   };
@@ -347,7 +347,7 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
                     </span>
                   </div>
                   <p className="text-[11px] text-[#8a8a84]">
-                    3 Cuts · S–3XL
+                    Round Neck · S–3XL
                   </p>
                 </div>
               </article>
@@ -390,7 +390,7 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
             {activeProduct?.name}
           </span>
           <span className="text-[#8a8a84] hidden sm:inline">
-            · {formatPrice(activeProduct?.price || 40000)}
+            · {formatPrice(activeProduct?.price || 45000)}
           </span>
         </div>
 

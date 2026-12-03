@@ -15,38 +15,42 @@ export const TEAMS = [
 
 export const JERSEY_STYLES = [
   {
-    id: 'cricket',
+    id: 'football',
     number: 1,
     numberStr: '01',
+    name: 'Round-Neck Jersey',
+    fullName: '01 · Round-Neck Jersey',
+    shortName: 'Round Neck (Crew)',
+    subtitle: 'COLLARLESS DESIGN',
+    collar: 'Clean Crew Neck',
+    sleeves: 'Half Sleeve',
+    tag: 'Available Now',
+    badge: 'Available Now',
+    available: true,
+    comingSoon: false,
+    isPopular: true,
+    sport: 'Round Neck',
+    sportEmoji: '👕',
+    description: 'Clean crew-neck design without a collar, offering lightweight comfort and unrestricted movement.',
+  },
+  {
+    id: 'cricket',
+    number: 2,
+    numberStr: '02',
     name: 'Collared Jersey',
-    fullName: '01 · Collared Jersey',
+    fullName: '02 · Collared Jersey',
     shortName: 'Collared (Polo)',
     subtitle: 'CLASSIC POLO STYLE',
     collar: 'Classic Polo Collar',
     sleeves: 'Half Sleeve',
-    tag: 'Classic Polo',
-    badge: 'Popular',
-    isPopular: true,
+    tag: 'Coming Soon',
+    badge: 'Coming Soon',
+    available: false,
+    comingSoon: true,
+    isPopular: false,
     sport: 'Cricket / Polo',
     sportEmoji: '🏏',
-    description: 'Classic polo-style collar with a button placket. A timeless athletic look with a comfortable fit.',
-  },
-  {
-    id: 'football',
-    number: 2,
-    numberStr: '02',
-    name: 'Round-Neck Jersey',
-    fullName: '02 · Round-Neck Jersey',
-    shortName: 'Round-Neck (Crew)',
-    subtitle: 'COLLARLESS DESIGN',
-    collar: 'Clean Crew Neck',
-    sleeves: 'Half Sleeve',
-    tag: 'Collarless',
-    badge: 'Collarless',
-    isPopular: false,
-    sport: 'Football / Crew',
-    sportEmoji: '⚽',
-    description: 'Clean crew-neck design without a collar, offering lightweight comfort and unrestricted movement.',
+    description: 'Classic polo-style collar with a button placket. Dropping soon in an upcoming release.',
   },
   {
     id: 'basketball',
@@ -58,14 +62,20 @@ export const JERSEY_STYLES = [
     subtitle: 'MAXIMUM MOBILITY',
     collar: 'Athletic Scoop Neck',
     sleeves: 'Sleeveless Cut',
-    tag: 'Sleeveless',
-    badge: 'High Mobility',
+    tag: 'Coming Soon',
+    badge: 'Coming Soon',
+    available: false,
+    comingSoon: true,
     isPopular: false,
     sport: 'Basketball / Vest',
     sportEmoji: '🏀',
-    description: 'Sleeveless athletic design for maximum arm movement, breathability and comfort during intense activities.',
+    description: 'Sleeveless athletic design for maximum arm movement and breathability. Dropping soon.',
   },
 ];
+
+export const DEFAULT_JERSEY_STYLE =
+  JERSEY_STYLES.find((style) => style.available !== false) || JERSEY_STYLES[0];
+export const DEFAULT_JERSEY_STYLE_ID = DEFAULT_JERSEY_STYLE.id;
 
 
 const PRODUCT_TYPES = ['jersey'];
@@ -74,7 +84,7 @@ const SIZES = ['S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL'];
 
 // Price in paise
 const PRICES = {
-  jersey: 40000,  // ₹400
+  jersey: 45000,  // ₹450
 };
 
 // Generate placeholder products for each team

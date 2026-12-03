@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { JERSEY_STYLES, formatPrice } from '@/data/mockData';
+import { DEFAULT_JERSEY_STYLE, DEFAULT_JERSEY_STYLE_ID, JERSEY_STYLES, formatPrice } from '@/data/mockData';
 import { useCartStore } from '@/store/cartStore';
+import { getEstimatedDeliveryRange } from '@/lib/orders';
 import { useTransitionStore } from '@/store/transitionStore';
 import JerseyStylePicker from './JerseyStylePicker';
 import SizePicker from './SizePicker';
@@ -14,13 +15,14 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const addItem = useCartStore((s) => s.addItem);
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
 
-  const [selectedStyleId, setSelectedStyleId] = useState('cricket');
+  const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedSide, setSelectedSide] = useState('front');
 
   useEffect(() => {
     if (!isOpen) return;
     setSelectedSide('front');
+    setSelectedStyleId(DEFAULT_JERSEY_STYLE_ID);
     const handleKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
@@ -35,7 +37,9 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const frontImage = product.images?.[0]?.url;
   const backImage = product.images?.[1]?.url;
   const currentImage = selectedSide === 'back' && backImage ? backImage : frontImage;
-  const selectedStyleObj = JERSEY_STYLES.find((s) => s.id === selectedStyleId) || JERSEY_STYLES[0];
+  const selectedStyleObj =
+    JERSEY_STYLES.find((s) => s.id === selectedStyleId && s.available !== false) ||
+    DEFAULT_JERSEY_STYLE;
 
   const handleAddToBag = () => {
     addItem(product, selectedStyleObj, selectedSize, 1, true);
@@ -66,7 +70,7 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.97, y: 14 }}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 w-full max-w-lg md:max-w-3xl lg:max-w-4xl bg-[#faf9f6] border border-[#e5e4df] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto"
+          className="relative z-10 w-full max-w-lg md:max-w-3xl lg:max-w-4xl bg-[#faf9f6] text-[#111111] border border-[#e5e4df] shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto"
         >
           {/* Header */}
           <div className="flex items-center justify-between px-5 sm:px-7 py-4 border-b border-[#e5e4df] bg-white">
@@ -221,7 +225,7 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
                     <strong className="text-[#111111] font-medium">Made to Order:</strong> No returns or cancellations once submitted.
                   </p>
                   <p>
-                    <strong className="text-[#111111] font-medium">Hostel Delivery:</strong> Verified & delivered within 7–10 days to your VIT Bhopal room.
+                    <strong className="text-[#111111] font-medium">Estimated Delivery:</strong> {getEstimatedDeliveryRange()} to your VIT Bhopal room.
                   </p>
                 </div>
               </div>

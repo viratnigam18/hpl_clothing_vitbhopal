@@ -3,8 +3,9 @@ import { motion } from 'framer-motion';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 /**
- * IntroPreloader — Minimal HPL logo intro that fades in, then smoothly scales up
- * while fading out to reveal the website underneath. Plays on every load/reload.
+ * IntroPreloader — Minimal HPL logo intro on a sleek deep dark backdrop (#0a0a0a).
+ * Fades in cleanly, then enlarges while fading out to reveal the website underneath.
+ * Plays on every full load/reload without storage caching.
  */
 export default function IntroPreloader({ onRevealStart, onComplete }) {
   const prefersReduced = useReducedMotion();
@@ -58,7 +59,7 @@ export default function IntroPreloader({ onRevealStart, onComplete }) {
     <motion.div
       role="status"
       aria-label="Loading HPL Clothing"
-      className={`fixed inset-0 z-[9000] flex items-center justify-center bg-[#faf9f6] select-none ${
+      className={`fixed inset-0 z-[9000] flex items-center justify-center bg-[#0a0a0a] select-none ${
         isExiting ? 'pointer-events-none' : 'pointer-events-auto'
       }`}
       initial={{ opacity: 1 }}
@@ -68,11 +69,31 @@ export default function IntroPreloader({ onRevealStart, onComplete }) {
         ease: [0.16, 1, 0.3, 1],
       }}
     >
+      {/* Subtle warm ambient glow behind the HPL logo */}
+      <motion.div
+        aria-hidden="true"
+        className="absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.06) 45%, transparent 72%)',
+        }}
+        initial={{ opacity: 0, scale: 0.75 }}
+        animate={
+          isExiting
+            ? { opacity: 0, scale: 1.5 }
+            : { opacity: 1, scale: 1 }
+        }
+        transition={{ duration: isExiting ? 0.72 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+      />
+
       <motion.img
         src="/images/hpl_logo.png"
         alt="HPL Logo"
         draggable={false}
-        className="w-28 h-28 sm:w-36 sm:h-36 object-contain will-change-transform"
+        style={{
+          filter: 'drop-shadow(0 0 24px rgba(212, 175, 55, 0.28))',
+        }}
+        className="relative z-10 w-28 h-28 sm:w-36 sm:h-36 object-contain will-change-transform"
         initial={prefersReduced ? { opacity: 0 } : { opacity: 0, scale: 0.84 }}
         animate={
           isExiting

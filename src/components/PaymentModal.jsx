@@ -1,7 +1,17 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { PAYMENT_CONFIG, createOrder } from '@/lib/orders';
+import {
+  PAYMENT_CONFIG,
+  VALID_COUPONS,
+  calculateOrderPricing,
+  createOrder,
+  formatINR,
+  getEstimatedDeliveryRange,
+  normalizeCouponCode,
+} from '@/lib/orders';
+import { useCartStore } from '@/store/cartStore';
+import CouponBox from './CouponBox';
 
 export default function PaymentModal({
   isOpen,
@@ -10,9 +20,12 @@ export default function PaymentModal({
   selectedStyle,
   selectedSize,
   cartItems = null,
+  initialCoupon = '',
   onOrderSuccess,
 }) {
   const navigate = useNavigate();
+  const applyStoreCoupon = useCartStore((s) => s.applyCoupon);
+  const removeStoreCoupon = useCartStore((s) => s.removeCoupon);
 
   // Wizard step: 'details' | 'payment'
   const [step, setStep] = useState('details');
@@ -28,24 +41,55 @@ export default function PaymentModal({
     utrNumber: '',
   });
 
+  const [appliedCoupon, setAppliedCoupon] = useState('');
   const [screenshotPreview, setScreenshotPreview] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const isCartCheckout = Array.isArray(cartItems) && cartItems.length > 0;
+
   useEffect(() => {
     if (!isOpen) return;
     setStep('details');
     setErrorMsg('');
-  }, [isOpen]);
+    setAppliedCoupon(normalizeCouponCode(initialCoupon));
+  }, [isOpen, initialCoupon]);
 
   if (!isOpen) return null;
 
-  const isCartCheckout = Array.isArray(cartItems) && cartItems.length > 0;
-  const totalAmount = isCartCheckout
-    ? cartItems.reduce((sum, item) => sum + ((item.pricePaise || 40000) / 100) * item.qty, 0)
+  const itemCount = isCartCheckout
+    ? cartItems.reduce((sum, item) => sum + item.qty, 0)
+    : 1;
+  const originalSubtotal = isCartCheckout
+    ? cartItems.reduce((sum, item) => sum + ((item.pricePaise || 45000) / 100) * item.qty, 0)
     : PAYMENT_CONFIG.jerseyPrice;
+
+  const pricing = calculateOrderPricing({
+    itemCount,
+    originalSubtotal,
+    couponCode: appliedCoupon,
+  });
+
+  const handleApplyCoupon = (rawCode) => {
+    const normalized = normalizeCouponCode(rawCode);
+    if (!VALID_COUPONS[normalized]) {
+      return { ok: false };
+    }
+    setAppliedCoupon(normalized);
+    if (isCartCheckout) {
+      applyStoreCoupon(normalized);
+    }
+    return { ok: true, code: normalized };
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon('');
+    if (isCartCheckout) {
+      removeStoreCoupon();
+    }
+  };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -141,7 +185,7 @@ export default function PaymentModal({
     }
 
     if (!termsAccepted) {
-      setErrorMsg('Please accept the Terms & Conditions: No Refund/Return policy and 7–10 days delivery timeline.');
+      setErrorMsg('Please accept the Terms & Conditions: No Refund/Return policy and 5–7 days delivery timeline.');
       return;
     }
 
@@ -149,14 +193,20 @@ export default function PaymentModal({
     setErrorMsg('');
 
     try {
-      const styleName = selectedStyle?.name || 'Standard';
+      const styleName = selectedStyle?.name || 'Round-Neck Jersey';
+      const resolvedUnitPrice = pricing.couponApplied
+        ? pricing.unitPrice
+        : PAYMENT_CONFIG.jerseyPrice;
+
       const orderItems = isCartCheckout
         ? cartItems.map((item) => ({
             productName: item.name,
             teamName: item.teamName,
             style: item.styleName,
             size: item.size,
-            price: (item.pricePaise || 40000) / 100,
+            price: pricing.couponApplied
+              ? pricing.unitPrice
+              : (item.pricePaise || 45000) / 100,
             qty: item.qty,
           }))
         : undefined;
@@ -174,8 +224,16 @@ export default function PaymentModal({
         teamName: product?.team?.name || 'HPL',
         style: styleName,
         size: selectedSize || 'M',
-        price: PAYMENT_CONFIG.jerseyPrice,
-        totalAmount,
+        price: resolvedUnitPrice,
+        totalAmount: pricing.finalTotal,
+        pricing: pricing.couponApplied
+          ? {
+              couponCode: pricing.couponCode,
+              baseSubtotal: pricing.baseSubtotal,
+              gstAmount: pricing.gstAmount,
+              gstRate: pricing.gstRate,
+            }
+          : null,
         items: orderItems,
       });
 
@@ -193,12 +251,12 @@ export default function PaymentModal({
   };
 
   const paymentNote = isCartCheckout
-    ? `HPL Order (${cartItems.reduce((s, i) => s + i.qty, 0)} items)`
+    ? `HPL Order (${itemCount} items)`
     : `HPL ${product?.team?.name || ''} Jersey (${selectedSize || 'M'})`;
 
   const upiIntentUrl = `upi://pay?pa=${PAYMENT_CONFIG.upiId}&pn=${encodeURIComponent(
     PAYMENT_CONFIG.accountHolder
-  )}&am=${totalAmount}&cu=INR&tn=${encodeURIComponent(paymentNote)}`;
+  )}&am=${pricing.finalTotal}&cu=INR&tn=${encodeURIComponent(paymentNote)}`;
 
   return (
     <AnimatePresence>
@@ -217,7 +275,7 @@ export default function PaymentModal({
           role="dialog"
           aria-modal="true"
           aria-label="HPL Official Checkout"
-          className="relative w-full max-w-xl md:max-w-3xl lg:max-w-4xl bg-[#faf9f6] border border-[#e5e4df] shadow-2xl overflow-hidden z-10 my-auto flex flex-col max-h-[92vh]"
+          className="relative w-full max-w-xl md:max-w-3xl lg:max-w-4xl bg-[#faf9f6] text-[#111111] border border-[#e5e4df] shadow-2xl overflow-hidden z-10 my-auto flex flex-col max-h-[92vh]"
           initial={{ opacity: 0, scale: 0.96, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 16 }}
@@ -251,7 +309,7 @@ export default function PaymentModal({
             {isCartCheckout ? (
               <div className="flex flex-wrap items-center gap-2 text-[#52524e]">
                 <span className="font-medium text-[#111111]">
-                  {cartItems.reduce((s, i) => s + i.qty, 0)} Item{cartItems.reduce((s, i) => s + i.qty, 0) > 1 ? 's' : ''} in Bag:
+                  {itemCount} Item{itemCount > 1 ? 's' : ''} in Bag:
                 </span>
                 <span className="truncate max-w-md">
                   {cartItems.map((i) => `${i.name} (${i.size} × ${i.qty})`).join(', ')}
@@ -274,8 +332,15 @@ export default function PaymentModal({
                 </span>
               </div>
             )}
-            <div className="font-semibold text-base text-[#111111] ml-auto">
-              ₹{totalAmount.toLocaleString('en-IN')}
+            <div className="flex items-center gap-2.5 ml-auto">
+              {pricing.couponApplied && (
+                <span className="text-xs text-[#8a8a84] line-through">
+                  {formatINR(pricing.originalSubtotal)}
+                </span>
+              )}
+              <span className="font-semibold text-base text-[#111111]">
+                {formatINR(pricing.finalTotal)}
+              </span>
             </div>
           </div>
 
@@ -391,13 +456,61 @@ export default function PaymentModal({
                   </div>
                 </div>
 
+                {/* Coupon & Price Breakdown */}
+                <div className="p-4 bg-white border border-[#e5e4df] space-y-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111]">
+                    Coupon & Order Summary
+                  </p>
+
+                  <CouponBox
+                    appliedCode={pricing.couponApplied ? pricing.couponCode : ''}
+                    onApply={handleApplyCoupon}
+                    onRemove={handleRemoveCoupon}
+                  />
+
+                  <div className="pt-2 border-t border-[#e5e4df] space-y-1.5 text-xs">
+                    {pricing.couponApplied ? (
+                      <>
+                        <div className="flex justify-between text-[#52524e]">
+                          <span>Discounted Base Price ({itemCount} {itemCount > 1 ? 'jerseys' : 'jersey'})</span>
+                          <span className="flex items-center gap-2">
+                            <span className="line-through text-[#8a8a84]">
+                              {formatINR(pricing.originalSubtotal)}
+                            </span>
+                            <span className="text-[#111111] font-medium">
+                              {formatINR(pricing.baseSubtotal)}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[#52524e]">
+                          <span>GST (5%)</span>
+                          <span className="text-[#111111] font-medium">
+                            {formatINR(pricing.gstAmount)}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex justify-between text-[#52524e]">
+                        <span>Subtotal ({itemCount} {itemCount > 1 ? 'items' : 'item'})</span>
+                        <span className="text-[#111111] font-medium">
+                          {formatINR(pricing.baseSubtotal)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-[#111111] font-semibold text-sm pt-1 border-t border-[#e5e4df]">
+                      <span>Final Total</span>
+                      <span>{formatINR(pricing.finalTotal)}</span>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Policy */}
                 <div className="p-3.5 bg-white border border-[#e5e4df] text-[11px] text-[#52524e] space-y-1 leading-relaxed">
                   <p className="font-semibold uppercase tracking-[0.14em] text-[#111111] text-[10px]">
                     Terms & Delivery Policy
                   </p>
                   <p>• <strong className="text-[#111111] font-medium">No Refund & Return:</strong> Custom-printed jerseys cannot be refunded, cancelled, or returned.</p>
-                  <p>• <strong className="text-[#111111] font-medium">Delivery Timeline:</strong> 7–10 days to verify payment and deliver to your hostel room.</p>
+                  <p>• <strong className="text-[#111111] font-medium">Estimated Delivery:</strong> {getEstimatedDeliveryRange()} to verify payment and deliver to your hostel room.</p>
                 </div>
 
                 <div className="pt-2">
@@ -405,7 +518,7 @@ export default function PaymentModal({
                     type="submit"
                     className="w-full py-3.5 bg-[#111111] text-white text-xs uppercase tracking-[0.18em] font-medium hover:bg-[#2c2c2a] transition-colors"
                   >
-                    Proceed to Payment · ₹{totalAmount.toLocaleString('en-IN')} →
+                    Proceed to Payment · {formatINR(pricing.finalTotal)} →
                   </button>
                 </div>
               </form>
@@ -419,7 +532,7 @@ export default function PaymentModal({
                   <div className="md:col-span-5 space-y-4">
                     <div className="flex flex-col items-center p-4 bg-white border border-[#e5e4df] text-center">
                       <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-[#52524e] mb-3">
-                        Indian Bank · Scan & Pay ₹{totalAmount.toLocaleString('en-IN')}
+                        Indian Bank · Scan & Pay {formatINR(pricing.finalTotal)}
                       </span>
 
                       <div className="w-44 h-44 sm:w-48 sm:h-48 bg-white p-2 border border-[#e5e4df] mb-3">
@@ -438,7 +551,7 @@ export default function PaymentModal({
                         href={upiIntentUrl}
                         className="sm:hidden w-full py-2.5 px-4 bg-[#111111] text-white font-medium text-xs uppercase tracking-[0.14em] text-center mb-3"
                       >
-                        Open in UPI App (₹{totalAmount})
+                        Open in UPI App ({formatINR(pricing.finalTotal)})
                       </a>
 
                       <div className="w-full flex items-center justify-between p-2.5 bg-[#faf9f6] border border-[#e5e4df] text-xs">
@@ -502,8 +615,29 @@ export default function PaymentModal({
                     </div>
                   </div>
 
-                  {/* Right: UTR + Screenshot + Confirm */}
+                  {/* Right: Price Summary + UTR + Screenshot + Confirm */}
                   <div className="md:col-span-7 space-y-4">
+                    {pricing.couponApplied && (
+                      <div className="p-3.5 bg-white border border-[#e5e4df] space-y-1 text-xs">
+                        <div className="flex justify-between text-[#52524e]">
+                          <span>Coupon ({pricing.couponCode}) · Base Price</span>
+                          <span className="text-[#111111] font-medium">
+                            {formatINR(pricing.baseSubtotal)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[#52524e]">
+                          <span>GST (5%)</span>
+                          <span className="text-[#111111] font-medium">
+                            {formatINR(pricing.gstAmount)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-[#111111] font-semibold pt-1 border-t border-[#e5e4df]">
+                          <span>Amount Payable</span>
+                          <span>{formatINR(pricing.finalTotal)}</span>
+                        </div>
+                      </div>
+                    )}
+
                     <div>
                       <label className="block text-[11px] font-medium text-[#111111] uppercase tracking-[0.14em] mb-1.5">
                         UPI UTR / Transaction Reference Number *
@@ -549,7 +683,7 @@ export default function PaymentModal({
                       </p>
                       <ul className="space-y-1 text-[#52524e] text-[11px] leading-relaxed">
                         <li>• <strong className="text-[#111111] font-medium">No Refund & Return:</strong> Custom made to order; no cancellations once submitted.</li>
-                        <li>• <strong className="text-[#111111] font-medium">Delivery:</strong> 7–10 days for UPI verification and hostel delivery.</li>
+                        <li>• <strong className="text-[#111111] font-medium">Estimated Delivery:</strong> {getEstimatedDeliveryRange()} for UPI verification and hostel delivery.</li>
                       </ul>
 
                       <label className="flex items-start gap-2.5 pt-2.5 border-t border-[#e5e4df] cursor-pointer select-none">
@@ -563,7 +697,7 @@ export default function PaymentModal({
                           className="mt-0.5 w-4 h-4 accent-[#111111]"
                         />
                         <span className="text-[11px] text-[#111111]">
-                          I accept the No Refund/Return policy and 7–10 day hostel delivery timeline.
+                          I accept the No Refund/Return policy and 5–7 day hostel delivery timeline.
                         </span>
                       </label>
                     </div>

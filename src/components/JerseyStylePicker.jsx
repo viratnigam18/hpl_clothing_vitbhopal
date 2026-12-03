@@ -48,7 +48,8 @@ export default function JerseyStylePicker({
       aria-label="Select jersey style"
     >
       {styles.map((style) => {
-        const isSelected = selected === style.id;
+        const isAvailable = style.available !== false;
+        const isSelected = isAvailable && selected === style.id;
         const numberLabel = style.numberStr || `0${style.number}`;
         const titleText = `${numberLabel} · ${style.name}`;
 
@@ -80,15 +81,23 @@ export default function JerseyStylePicker({
             type="button"
             role="radio"
             aria-checked={isSelected}
-            onClick={() => onSelect(style.id)}
-            whileTap={{ scale: 0.99 }}
+            aria-disabled={!isAvailable}
+            disabled={!isAvailable}
+            onClick={() => {
+              if (isAvailable) onSelect(style.id);
+            }}
+            whileTap={isAvailable ? { scale: 0.99 } : undefined}
             style={cardStyle}
             className={`relative w-full text-left p-3.5 border transition-all duration-200 ${
-              isDark
-                ? 'backdrop-blur-md hover:border-white/35'
-                : isSelected
-                  ? 'bg-white/95 border-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
-                  : 'bg-white/70 backdrop-blur-xs border-[#e5e4df] hover:border-[#9f9e98]'
+              !isAvailable
+                ? isDark
+                  ? 'opacity-45 cursor-not-allowed backdrop-blur-xs'
+                  : 'bg-[#f4f3ef]/70 border-[#e5e4df] opacity-55 cursor-not-allowed'
+                : isDark
+                  ? 'backdrop-blur-md hover:border-white/35'
+                  : isSelected
+                    ? 'bg-white/95 border-[#111111] shadow-[0_2px_12px_rgba(0,0,0,0.04)]'
+                    : 'bg-white/70 backdrop-blur-xs border-[#e5e4df] hover:border-[#9f9e98]'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -116,7 +125,17 @@ export default function JerseyStylePicker({
                   >
                     {titleText}
                   </h4>
-                  {style.isPopular && (
+                  {!isAvailable ? (
+                    <span
+                      className={`px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] font-medium border flex-shrink-0 ${
+                        isDark
+                          ? 'border-white/20 bg-white/10 text-white/75'
+                          : 'border-[#d4d3ce] bg-[#ecebe6] text-[#52524e]'
+                      }`}
+                    >
+                      Coming Soon
+                    </span>
+                  ) : style.isPopular ? (
                     <span
                       style={
                         isDark
@@ -127,13 +146,13 @@ export default function JerseyStylePicker({
                             }
                           : undefined
                       }
-                      className={`px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] font-medium ${
+                      className={`px-2 py-0.5 text-[9px] uppercase tracking-[0.14em] font-medium flex-shrink-0 ${
                         isDark ? 'border' : 'bg-[#111111] text-white'
                       }`}
                     >
-                      Popular
+                      Available
                     </span>
-                  )}
+                  ) : null}
                 </div>
                 <p
                   className={`text-[10px] uppercase tracking-[0.14em] mt-0.5 ${

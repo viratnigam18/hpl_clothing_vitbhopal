@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCartStore } from '@/store/cartStore';
 import { formatPrice } from '@/data/mockData';
+import { calculateOrderPricing, formatINR, getEstimatedDeliveryRange } from '@/lib/orders';
 import PaymentModal from './PaymentModal';
 import MagneticButton from './MagneticButton';
+import CouponBox from './CouponBox';
 
 /**
  * Slide-over editorial shopping bag drawer.
@@ -12,15 +14,27 @@ import MagneticButton from './MagneticButton';
 export default function CartDrawer() {
   const items = useCartStore((s) => s.items);
   const isOpen = useCartStore((s) => s.isOpen);
+  const couponCode = useCartStore((s) => s.couponCode);
   const closeCart = useCartStore((s) => s.closeCart);
   const updateQty = useCartStore((s) => s.updateQty);
   const removeItem = useCartStore((s) => s.removeItem);
   const clearCart = useCartStore((s) => s.clearCart);
+  const applyCoupon = useCartStore((s) => s.applyCoupon);
+  const removeCoupon = useCartStore((s) => s.removeCoupon);
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
-  const totalPaise = items.reduce((sum, item) => sum + item.pricePaise * item.qty, 0);
+  const originalSubtotal = items.reduce(
+    (sum, item) => sum + ((item.pricePaise || 45000) / 100) * item.qty,
+    0
+  );
+
+  const pricing = calculateOrderPricing({
+    itemCount: totalCount,
+    originalSubtotal,
+    couponCode,
+  });
 
   useEffect(() => {
     if (!isOpen) return;
@@ -62,7 +76,7 @@ export default function CartDrawer() {
               role="dialog"
               aria-modal="true"
               aria-label="Shopping bag"
-              className="relative z-10 w-full max-w-md bg-[#faf9f6] border-l border-[#e5e4df] h-full flex flex-col shadow-2xl"
+              className="relative z-10 w-full max-w-md bg-[#faf9f6] text-[#111111] border-l border-[#e5e4df] h-full flex flex-col shadow-2xl"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
@@ -119,94 +133,96 @@ export default function CartDrawer() {
                 ) : (
                   <div className="divide-y divide-[#e5e4df]">
                     <AnimatePresence mode="popLayout" initial={false}>
-                    {items.map((item) => (
-                      <motion.div
-                        key={item.key}
-                        layout
-                        initial={{ opacity: 0, x: 18 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 24, height: 0, paddingTop: 0, paddingBottom: 0 }}
-                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                        className="py-5 first:pt-0 flex gap-4 overflow-hidden"
-                      >
-                        <Link
-                          to={`/products/${item.slug}`}
-                          onClick={closeCart}
-                          className="w-20 h-26 bg-[#f2f1ec] border border-[#e5e4df] overflow-hidden flex-shrink-0"
+                      {items.map((item) => (
+                        <motion.div
+                          key={item.key}
+                          layout
+                          initial={{ opacity: 0, x: 18 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 24, height: 0, paddingTop: 0, paddingBottom: 0 }}
+                          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                          className="py-5 first:pt-0 flex gap-4 overflow-hidden"
                         >
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="w-full h-full object-cover"
-                          />
-                        </Link>
+                          <Link
+                            to={`/products/${item.slug}`}
+                            onClick={closeCart}
+                            className="w-20 h-26 bg-[#f2f1ec] border border-[#e5e4df] overflow-hidden flex-shrink-0"
+                          >
+                            <img
+                              src={item.image}
+                              alt={item.name}
+                              className="w-full h-full object-cover"
+                            />
+                          </Link>
 
-                        <div className="flex-1 min-w-0 flex flex-col justify-between">
-                          <div>
-                            <div className="flex items-start justify-between gap-2">
-                              <div>
-                                <div className="flex items-center gap-1.5 mb-0.5">
-                                  <span
-                                    className="w-1.5 h-1.5 rounded-full"
-                                    style={{ backgroundColor: item.teamColor }}
-                                  />
-                                  <span className="text-[10px] uppercase tracking-[0.14em] text-[#8a8a84]">
-                                    {item.teamName}
-                                  </span>
+                          <div className="flex-1 min-w-0 flex flex-col justify-between">
+                            <div>
+                              <div className="flex items-start justify-between gap-2">
+                                <div>
+                                  <div className="flex items-center gap-1.5 mb-0.5">
+                                    <span
+                                      className="w-1.5 h-1.5 rounded-full"
+                                      style={{ backgroundColor: item.teamColor }}
+                                    />
+                                    <span className="text-[10px] uppercase tracking-[0.14em] text-[#8a8a84]">
+                                      {item.teamName}
+                                    </span>
+                                  </div>
+                                  <Link
+                                    to={`/products/${item.slug}`}
+                                    onClick={closeCart}
+                                    className="text-sm font-medium text-[#111111] hover:underline block truncate"
+                                  >
+                                    {item.name}
+                                  </Link>
                                 </div>
-                                <Link
-                                  to={`/products/${item.slug}`}
-                                  onClick={closeCart}
-                                  className="text-sm font-medium text-[#111111] hover:underline block truncate"
-                                >
-                                  {item.name}
-                                </Link>
+                                <span className="text-sm font-medium text-[#111111] whitespace-nowrap">
+                                  {pricing.couponApplied
+                                    ? formatINR(pricing.unitPrice * item.qty)
+                                    : formatPrice(item.pricePaise * item.qty)}
+                                </span>
                               </div>
-                              <span className="text-sm font-medium text-[#111111] whitespace-nowrap">
-                                {formatPrice(item.pricePaise * item.qty)}
-                              </span>
+
+                              <p className="text-xs text-[#52524e] mt-1">
+                                {item.styleShortName || item.styleName} · Size {item.size}
+                              </p>
                             </div>
 
-                            <p className="text-xs text-[#52524e] mt-1">
-                              {item.styleShortName || item.styleName} · Size {item.size}
-                            </p>
-                          </div>
+                            <div className="flex items-center justify-between mt-3">
+                              {/* Stepper */}
+                              <div className="inline-flex items-center border border-[#e5e4df] bg-white">
+                                <button
+                                  type="button"
+                                  onClick={() => updateQty(item.key, item.qty - 1)}
+                                  className="w-7 h-7 flex items-center justify-center text-xs text-[#52524e] hover:text-[#111111] hover:bg-[#f2f1ec] transition-colors"
+                                  aria-label="Decrease quantity"
+                                >
+                                  −
+                                </button>
+                                <span className="w-8 text-center text-xs font-medium text-[#111111]">
+                                  {item.qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateQty(item.key, item.qty + 1)}
+                                  className="w-7 h-7 flex items-center justify-center text-xs text-[#52524e] hover:text-[#111111] hover:bg-[#f2f1ec] transition-colors"
+                                  aria-label="Increase quantity"
+                                >
+                                  +
+                                </button>
+                              </div>
 
-                          <div className="flex items-center justify-between mt-3">
-                            {/* Stepper */}
-                            <div className="inline-flex items-center border border-[#e5e4df] bg-white">
                               <button
                                 type="button"
-                                onClick={() => updateQty(item.key, item.qty - 1)}
-                                className="w-7 h-7 flex items-center justify-center text-xs text-[#52524e] hover:text-[#111111] hover:bg-[#f2f1ec] transition-colors"
-                                aria-label="Decrease quantity"
+                                onClick={() => removeItem(item.key)}
+                                className="text-[11px] uppercase tracking-wider text-[#8a8a84] hover:text-[#111111] underline underline-offset-4 transition-colors"
                               >
-                                −
-                              </button>
-                              <span className="w-8 text-center text-xs font-medium text-[#111111]">
-                                {item.qty}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateQty(item.key, item.qty + 1)}
-                                className="w-7 h-7 flex items-center justify-center text-xs text-[#52524e] hover:text-[#111111] hover:bg-[#f2f1ec] transition-colors"
-                                aria-label="Increase quantity"
-                              >
-                                +
+                                Remove
                               </button>
                             </div>
-
-                            <button
-                              type="button"
-                              onClick={() => removeItem(item.key)}
-                              className="text-[11px] uppercase tracking-wider text-[#8a8a84] hover:text-[#111111] underline underline-offset-4 transition-colors"
-                            >
-                              Remove
-                            </button>
                           </div>
-                        </div>
-                      </motion.div>
-                    ))}
+                        </motion.div>
+                      ))}
                     </AnimatePresence>
                   </div>
                 )}
@@ -215,19 +231,48 @@ export default function CartDrawer() {
               {/* Footer / Checkout */}
               {items.length > 0 && (
                 <div className="p-6 border-t border-[#e5e4df] bg-white space-y-4">
+                  <CouponBox
+                    compact
+                    appliedCode={couponCode}
+                    onApply={applyCoupon}
+                    onRemove={removeCoupon}
+                  />
+
                   <div className="space-y-1.5">
+                    {pricing.couponApplied ? (
+                      <>
+                        <div className="flex items-center justify-between text-xs text-[#52524e]">
+                          <span>Discounted Base Price ({totalCount} {totalCount > 1 ? 'jerseys' : 'jersey'})</span>
+                          <span className="flex items-center gap-2">
+                            <span className="line-through text-[#8a8a84]">
+                              {formatINR(pricing.originalSubtotal)}
+                            </span>
+                            <span className="text-[#111111] font-medium">
+                              {formatINR(pricing.baseSubtotal)}
+                            </span>
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-xs text-[#52524e]">
+                          <span>GST (5%)</span>
+                          <span className="text-[#111111] font-medium">
+                            {formatINR(pricing.gstAmount)}
+                          </span>
+                        </div>
+                      </>
+                    ) : null}
+
                     <div className="flex items-center justify-between text-xs text-[#52524e]">
                       <span>Campus Hostel Delivery</span>
                       <span>Complimentary</span>
                     </div>
-                    <div className="flex items-center justify-between text-base font-semibold text-[#111111]">
-                      <span>Subtotal</span>
-                      <span>{formatPrice(totalPaise)}</span>
+                    <div className="flex items-center justify-between text-base font-semibold text-[#111111] pt-1 border-t border-[#e5e4df]">
+                      <span>{pricing.couponApplied ? 'Total' : 'Subtotal'}</span>
+                      <span>{formatINR(pricing.finalTotal)}</span>
                     </div>
                   </div>
 
                   <p className="text-[11px] text-[#8a8a84] leading-relaxed">
-                    Made to order · Delivered in 7–10 days to your VIT Bhopal hostel room · Direct UPI verification.
+                    Made to order · Estimated Delivery: {getEstimatedDeliveryRange()} to your VIT Bhopal hostel room · Direct UPI verification.
                   </p>
 
                   <div className="space-y-2">
@@ -237,7 +282,7 @@ export default function CartDrawer() {
                       onClick={handleCheckout}
                       className="w-full py-3.5"
                     >
-                      Proceed to Checkout · {formatPrice(totalPaise)}
+                      Proceed to Checkout · {formatINR(pricing.finalTotal)}
                     </MagneticButton>
                     <button
                       type="button"
@@ -259,6 +304,7 @@ export default function CartDrawer() {
         isOpen={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         cartItems={items}
+        initialCoupon={couponCode}
         onOrderSuccess={() => clearCart()}
       />
     </>

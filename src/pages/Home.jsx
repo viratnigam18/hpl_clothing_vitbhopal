@@ -137,7 +137,7 @@ export default function Home() {
                 transition={{ duration: 0.65, delay: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="text-sm sm:text-base text-[#52524e] max-w-md leading-relaxed"
               >
-                Official matchday jerseys for all seven Hostel Premier League houses. Tailored in three athletic silhouettes—collared polo, crew-neck, and sleeveless.
+                Official matchday jerseys for all seven Hostel Premier League houses. Available in Round Neck now—Collared Polo & Sleeveless coming soon.
               </motion.p>
 
               <motion.div
@@ -171,11 +171,11 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.16em] text-[#8a8a84]">Silhouettes</p>
-                  <p className="font-medium text-[#111111] mt-0.5">3 Athletic Cuts</p>
+                  <p className="font-medium text-[#111111] mt-0.5">Round Neck Live</p>
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.16em] text-[#8a8a84]">Flat Price</p>
-                  <p className="font-medium text-[#111111] mt-0.5">₹400 · All Sizes</p>
+                  <p className="font-medium text-[#111111] mt-0.5">₹450 · All Sizes</p>
                 </div>
               </motion.div>
             </motion.div>
@@ -356,42 +356,57 @@ export default function Home() {
               </p>
               <EditorialHeading>
                 <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#111111] mb-3">
-                  Three Silhouettes. Flat ₹400.
+                  Three Silhouettes. Flat ₹450.
                 </h2>
               </EditorialHeading>
               <p className="text-sm text-[#52524e] leading-relaxed">
-                Every team kit is produced to order across three athletic collar and sleeve cuts—crafted for matchdays and everyday campus wear.
+                Round-Neck jerseys are live to order now across all seven houses, with Collared Polo and Sleeveless silhouettes coming soon.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {JERSEY_STYLES.map((style, i) => (
-                <SectionReveal key={style.id} delay={i * 0.06}>
-                  <div className="p-7 bg-white/90 backdrop-blur-xs border border-[#e5e4df] hover:border-[#cfcec7] transition-colors flex flex-col justify-between h-full">
-                    <div>
-                      <div className="flex items-center justify-between mb-6">
-                        <span className="text-xs font-mono text-[#8a8a84]">
-                          {style.numberStr}
-                        </span>
-                        <span className="text-[10px] uppercase tracking-[0.16em] px-2.5 py-1 border border-[#e5e4df] text-[#52524e]">
-                          {style.tag}
-                        </span>
+              {JERSEY_STYLES.map((style, i) => {
+                const isAvailable = style.available !== false;
+                return (
+                  <SectionReveal key={style.id} delay={i * 0.06}>
+                    <div
+                      className={`p-7 border transition-colors flex flex-col justify-between h-full ${
+                        isAvailable
+                          ? 'bg-white/90 backdrop-blur-xs border-[#e5e4df] hover:border-[#cfcec7]'
+                          : 'bg-[#f4f3ef]/75 border-[#e5e4df] opacity-65'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between mb-6">
+                          <span className="text-xs font-mono text-[#8a8a84]">
+                            {style.numberStr}
+                          </span>
+                          <span
+                            className={`text-[10px] uppercase tracking-[0.16em] px-2.5 py-1 border ${
+                              isAvailable
+                                ? 'border-[#111111] bg-[#111111] text-white'
+                                : 'border-[#d4d3ce] bg-[#ecebe6] text-[#6c6c67]'
+                            }`}
+                          >
+                            {style.tag}
+                          </span>
+                        </div>
+                        <h3 className="text-lg font-semibold text-[#111111] mb-2">
+                          {style.name}
+                        </h3>
+                        <p className="text-xs text-[#52524e] leading-relaxed mb-6">
+                          {style.description}
+                        </p>
                       </div>
-                      <h3 className="text-lg font-semibold text-[#111111] mb-2">
-                        {style.name}
-                      </h3>
-                      <p className="text-xs text-[#52524e] leading-relaxed mb-6">
-                        {style.description}
-                      </p>
-                    </div>
 
-                    <div className="pt-4 border-t border-[#e5e4df] flex items-center justify-between text-[11px] text-[#8a8a84]">
-                      <span>{style.collar}</span>
-                      <span>{style.sleeves}</span>
+                      <div className="pt-4 border-t border-[#e5e4df] flex items-center justify-between text-[11px] text-[#8a8a84]">
+                        <span>{style.collar}</span>
+                        <span>{style.sleeves}</span>
+                      </div>
                     </div>
-                  </div>
-                </SectionReveal>
-              ))}
+                  </SectionReveal>
+                );
+              })}
             </div>
           </ParallaxBlock>
         </div>

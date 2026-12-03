@@ -3,7 +3,13 @@ import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTeams } from '@/hooks/useTeams';
 import { useProducts } from '@/hooks/useProducts';
-import { formatPrice, JERSEY_STYLES } from '@/data/mockData';
+import {
+  DEFAULT_JERSEY_STYLE,
+  DEFAULT_JERSEY_STYLE_ID,
+  formatPrice,
+  JERSEY_STYLES,
+} from '@/data/mockData';
+import { getEstimatedDeliveryRange } from '@/lib/orders';
 import { useCartStore } from '@/store/cartStore';
 import { useTransitionStore } from '@/store/transitionStore';
 import ProductCard from '@/components/ProductCard';
@@ -23,7 +29,7 @@ function TeamSpotlightHero({ product, onBuyNow, onBackToAll }) {
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
 
   const [selectedSide, setSelectedSide] = useState('front');
-  const [selectedStyleId, setSelectedStyleId] = useState('cricket');
+  const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
 
   if (!product) return null;
@@ -37,7 +43,8 @@ function TeamSpotlightHero({ product, onBuyNow, onBackToAll }) {
   const currentImage = selectedSide === 'back' && backImage ? backImage : frontImage;
 
   const selectedStyleObj =
-    JERSEY_STYLES.find((s) => s.id === selectedStyleId) || JERSEY_STYLES[0];
+    JERSEY_STYLES.find((s) => s.id === selectedStyleId && s.available !== false) ||
+    DEFAULT_JERSEY_STYLE;
 
   return (
     <motion.section
@@ -130,7 +137,7 @@ function TeamSpotlightHero({ product, onBuyNow, onBackToAll }) {
                 {formatPrice(product.price)}
               </span>
               <span className="text-[11px] uppercase tracking-[0.16em] text-[#8a8a84]">
-                Flat Price · All 3 Cuts
+                Flat Price · Round Neck Live
               </span>
             </div>
             <p className="text-sm text-[#52524e] leading-relaxed max-w-xl">
@@ -268,7 +275,7 @@ export default function Shop() {
               </h1>
             </EditorialHeading>
             <p className="text-sm text-[#52524e] leading-relaxed">
-              Seven houses, three athletic cuts, flat ₹400. Delivered directly to your VIT Bhopal hostel room within 7–10 days.
+              Seven houses, flat ₹450. Round-Neck cut available now (Collared & Sleeveless coming soon) · Estimated Delivery: {getEstimatedDeliveryRange()} to your VIT Bhopal hostel room.
             </p>
           </div>
         </SectionReveal>
@@ -470,36 +477,49 @@ export default function Shop() {
               </EditorialHeading>
             </div>
             <span className="text-xs text-[#52524e]">
-              All cuts available across sizes S to 3XL
+              Round-Neck cut available now (S–3XL) · Collared & Sleeveless coming soon
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {JERSEY_STYLES.map((style) => (
-              <div
-                key={style.id}
-                className="p-6 bg-white/90 backdrop-blur-xs border border-[#e5e4df] flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-xs font-mono text-[#8a8a84]">{style.numberStr}</span>
-                    <span className="text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border border-[#e5e4df] text-[#52524e]">
-                      {style.tag}
-                    </span>
+            {JERSEY_STYLES.map((style) => {
+              const isAvailable = style.available !== false;
+              return (
+                <div
+                  key={style.id}
+                  className={`p-6 border flex flex-col justify-between ${
+                    isAvailable
+                      ? 'bg-white/90 backdrop-blur-xs border-[#e5e4df]'
+                      : 'bg-[#f4f3ef]/75 border-[#e5e4df] opacity-65'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-4">
+                      <span className="text-xs font-mono text-[#8a8a84]">{style.numberStr}</span>
+                      <span
+                        className={`text-[10px] uppercase tracking-[0.14em] px-2 py-0.5 border ${
+                          isAvailable
+                            ? 'border-[#111111] bg-[#111111] text-white'
+                            : 'border-[#d4d3ce] bg-[#ecebe6] text-[#6c6c67]'
+                        }`}
+                      >
+                        {style.tag}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-semibold text-[#111111] mb-1.5">
+                      {style.name}
+                    </h3>
+                    <p className="text-xs text-[#52524e] leading-relaxed mb-5">
+                      {style.description}
+                    </p>
                   </div>
-                  <h3 className="text-base font-semibold text-[#111111] mb-1.5">
-                    {style.name}
-                  </h3>
-                  <p className="text-xs text-[#52524e] leading-relaxed mb-5">
-                    {style.description}
-                  </p>
+                  <div className="pt-3 border-t border-[#e5e4df] flex items-center justify-between text-[11px] text-[#8a8a84]">
+                    <span>{style.collar}</span>
+                    <span>{style.sleeves}</span>
+                  </div>
                 </div>
-                <div className="pt-3 border-t border-[#e5e4df] flex items-center justify-between text-[11px] text-[#8a8a84]">
-                  <span>{style.collar}</span>
-                  <span>{style.sleeves}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </ParallaxBlock>
 

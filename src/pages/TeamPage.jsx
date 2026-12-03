@@ -90,7 +90,7 @@ export default function TeamPage() {
                 {team?.name || 'Loading...'}
               </h1>
               <p className="text-sm text-[#52524e] max-w-lg leading-relaxed">
-                Official {team?.name} matchday kit—available in Collared Polo, Round-Neck, and Sleeveless silhouettes across sizes S to 3XL.
+                Official {team?.name} matchday kit—Round-Neck cut available now across sizes S to 3XL (Collared Polo & Sleeveless coming soon).
               </p>
             </motion.div>
           </div>

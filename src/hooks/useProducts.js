@@ -46,7 +46,7 @@ export function useProducts(filters = {}) {
 
         const { data, error: err } = await query;
         if (err) throw err;
-        setProducts(data || []);
+        setProducts((data || []).map((item) => ({ ...item, price: 45000 })));
       } catch (err) {
         console.error('Error fetching products:', err);
         setError(err.message);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { formatPrice, JERSEY_STYLES } from '@/data/mockData';
+import { DEFAULT_JERSEY_STYLE, formatPrice } from '@/data/mockData';
 import { useCartStore } from '@/store/cartStore';
 import { useTransitionStore } from '@/store/transitionStore';
 
@@ -31,7 +31,7 @@ export default function ProductCard({
 
   const handleQuickAdd = (e, size = 'L') => {
     e.stopPropagation();
-    addItem(product, JERSEY_STYLES[0], size, 1, false);
+    addItem(product, DEFAULT_JERSEY_STYLE, size, 1, false);
     setAddedFeedback(true);
     setTimeout(() => setAddedFeedback(false), 1400);
   };
@@ -170,7 +170,7 @@ export default function ProductCard({
             dark ? 'text-white/55' : 'text-[#8a8a84]'
           }`}
         >
-          <span>3 Cuts · S–3XL</span>
+          <span>Round Neck · S–3XL</span>
           <div className="flex sm:hidden items-center gap-3">
             <button
               type="button"

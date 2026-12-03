@@ -33,7 +33,7 @@ export function useProduct(slug) {
           .single();
 
         if (err) throw err;
-        setProduct(data);
+        setProduct(data ? { ...data, price: 45000 } : null);
       } catch (err) {
         console.error('Error fetching product:', err);
         setError(err.message);

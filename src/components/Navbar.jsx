@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useCartStore } from '@/store/cartStore';
+import { useSoundStore } from '@/store/soundStore';
 import TeamWardrobe from './TeamWardrobe';
 
 /**
  * Navbar — sticky minimal editorial header that transitions background on scroll,
- * adapts to dark mode on team jersey pages, and includes Cart badge & mobile drawer.
+ * adapts to dark mode on team jersey pages, and includes Sound toggle, Cart badge & mobile drawer.
  */
 export default function Navbar({ darkTheme = null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -17,6 +18,9 @@ export default function Navbar({ darkTheme = null }) {
   const items = useCartStore((s) => s.items);
   const openCart = useCartStore((s) => s.openCart);
   const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
+
+  const soundEnabled = useSoundStore((s) => s.soundEnabled);
+  const toggleSound = useSoundStore((s) => s.toggleSound);
 
   const isDark = Boolean(darkTheme);
 
@@ -158,8 +162,63 @@ export default function Navbar({ darkTheme = null }) {
             </a>
           </div>
 
-          {/* Right: Cart & Mobile Hamburger */}
-          <div className="flex items-center gap-3">
+          {/* Right: Sound Toggle, Cart & Mobile Hamburger */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <button
+              type="button"
+              onClick={toggleSound}
+              id="nav-sound-toggle"
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? 'Mute mascot sound effects' : 'Enable mascot sound effects'}
+              title={soundEnabled ? 'Sound On' : 'Sound Off'}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border transition-colors ${
+                isDark
+                  ? soundEnabled
+                    ? 'border-white/25 bg-white/12 hover:border-white/50 text-white'
+                    : 'border-white/12 bg-white/5 hover:border-white/35 text-white/55'
+                  : soundEnabled
+                    ? 'border-[#e5e4df] bg-white hover:border-[#111111] text-[#111111]'
+                    : 'border-[#e5e4df] bg-[#f3f2ee] hover:border-[#111111] text-[#7a7a74]'
+              }`}
+            >
+              {soundEnabled ? (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+              ) : (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                  <line x1="23" y1="9" x2="17" y2="15" />
+                  <line x1="17" y1="9" x2="23" y2="15" />
+                </svg>
+              )}
+              <span className="text-[10px] uppercase tracking-[0.14em] font-medium hidden md:inline">
+                {soundEnabled ? 'SFX' : 'Muted'}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={openCart}
@@ -336,6 +395,29 @@ export default function Navbar({ darkTheme = null }) {
                       }`}
                     >
                       Soon
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`py-4 text-sm uppercase tracking-[0.18em] font-medium text-left flex items-center justify-between ${
+                      isDark ? 'text-white' : 'text-[#111111]'
+                    }`}
+                    onClick={toggleSound}
+                  >
+                    <span>Mascot Sound</span>
+                    <span
+                      className={`text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 border ${
+                        isDark
+                          ? soundEnabled
+                            ? 'border-white bg-white text-[#0a0a0a]'
+                            : 'border-white/20 bg-white/5 text-white/60'
+                          : soundEnabled
+                            ? 'border-[#111111] bg-[#111111] text-white'
+                            : 'border-[#e5e4df] bg-white text-[#7a7a74]'
+                      }`}
+                    >
+                      {soundEnabled ? 'On' : 'Off'}
                     </span>
                   </button>
 

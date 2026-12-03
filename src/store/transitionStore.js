@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { unlockAudio } from '@/lib/mascotAudio';
 
 /**
  * Team-specific visual themes & animation signatures for jersey click transitions.
@@ -74,6 +75,7 @@ export const useTransitionStore = create((set, get) => ({
 
   triggerTransition: (product) => {
     if (!product?.slug || get().activeTransition) return;
+    unlockAudio();
     const teamSlug = product.team?.slug || 'arkavati-lions';
     set({
       activeTransition: {

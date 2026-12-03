@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTransitionStore, TEAM_TRANSITION_THEMES } from '@/store/transitionStore';
+import { useSoundStore } from '@/store/soundStore';
+import { playMascotSound } from '@/lib/mascotAudio';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import TeamMascotEmblem from './TeamMascotEmblem';
 
@@ -205,8 +207,12 @@ export default function TeamTransitionOverlay() {
       return;
     }
 
-    const { id, slug } = activeTransition;
+    const { id, slug, teamSlug } = activeTransition;
     setExiting(false);
+
+    if (useSoundStore.getState().soundEnabled) {
+      playMascotSound(teamSlug, true);
+    }
 
     const navDelay = prefersReduced ? 160 : 680;
     const exitDelay = prefersReduced ? 220 : 740;
