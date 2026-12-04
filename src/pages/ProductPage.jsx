@@ -12,7 +12,6 @@ import {
 import { getTeamAmbientTheme, getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
 import { getEstimatedDeliveryRange } from '@/lib/orders';
 import { playMascotSound, stopMascotSound } from '@/lib/mascotAudio';
-import { useCartStore } from '@/store/cartStore';
 import { useSoundStore } from '@/store/soundStore';
 import { useTransitionStore } from '@/store/transitionStore';
 import ImageGallery from '@/components/ImageGallery';
@@ -28,11 +27,10 @@ export default function ProductPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { product, loading } = useProduct(slug);
-  const addItem = useCartStore((s) => s.addItem);
 
   const [selectedStyle, setSelectedStyle] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
-  const [isBagHovered, setIsBagHovered] = useState(false);
+  const [isBuyHovered, setIsBuyHovered] = useState(false);
   const [paymentModalState, setPaymentModalState] = useState({
     isOpen: false,
     product: null,
@@ -88,11 +86,6 @@ export default function ProductPage() {
   const selectedStyleObj =
     JERSEY_STYLES.find((s) => s.id === selectedStyle && s.available !== false) ||
     DEFAULT_JERSEY_STYLE;
-
-  const handleAddToBag = () => {
-    if (!canBuy) return;
-    addItem(product, selectedStyleObj, selectedSize, 1, true);
-  };
 
   const handleBuyNow = () => {
     if (!canBuy) return;
@@ -239,54 +232,35 @@ export default function ProductPage() {
 
             {/* Actions */}
             <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <MagneticButton
-                  type="button"
-                  variant="primary"
-                  onClick={handleAddToBag}
-                  onMouseEnter={() => setIsBagHovered(true)}
-                  onMouseLeave={() => setIsBagHovered(false)}
-                  disabled={!canBuy}
-                  id="product-add-to-bag"
-                  style={
-                    ambientTheme
-                      ? {
-                          backgroundColor: '#ffffff',
-                          color: '#0a0a0a',
-                          borderColor: ambientTheme.accentBright,
-                          borderWidth: '1px',
-                          boxShadow: isBagHovered
-                            ? ambientTheme.hoverGlow
-                            : `0 0 22px -6px ${ambientTheme.glowPrimary}`,
-                        }
-                      : undefined
-                  }
-                  className="w-full py-4 font-semibold transition-shadow duration-300"
-                >
-                  {!selectedSize
-                    ? 'Select a Size'
-                    : selectedVariant?.stock_qty === 0
-                      ? 'Out of Stock'
-                      : `Add to Bag · ${formatPrice(product.price)}`}
-                </MagneticButton>
-                <button
-                  type="button"
-                  onClick={handleBuyNow}
-                  disabled={!canBuy}
-                  id="product-buy-now"
-                  style={
-                    ambientTheme
-                      ? {
-                          backgroundColor: ambientTheme.surfaceGlass,
-                          borderColor: ambientTheme.borderTint,
-                        }
-                      : undefined
-                  }
-                  className="w-full py-4 backdrop-blur-md text-white border text-xs uppercase tracking-[0.18em] font-medium hover:bg-white/[0.14] hover:border-white/60 transition-colors disabled:opacity-40"
-                >
-                  Buy Now (Direct UPI)
-                </button>
-              </div>
+              <MagneticButton
+                type="button"
+                variant="primary"
+                onClick={handleBuyNow}
+                onMouseEnter={() => setIsBuyHovered(true)}
+                onMouseLeave={() => setIsBuyHovered(false)}
+                disabled={!canBuy}
+                id="product-buy-now"
+                style={
+                  ambientTheme
+                    ? {
+                        backgroundColor: '#ffffff',
+                        color: '#0a0a0a',
+                        borderColor: ambientTheme.accentBright,
+                        borderWidth: '1px',
+                        boxShadow: isBuyHovered
+                          ? ambientTheme.hoverGlow
+                          : `0 0 22px -6px ${ambientTheme.glowPrimary}`,
+                      }
+                    : undefined
+                }
+                className="w-full py-4 font-semibold transition-shadow duration-300"
+              >
+                {!selectedSize
+                  ? 'Select a Size'
+                  : selectedVariant?.stock_qty === 0
+                    ? 'Out of Stock'
+                    : `Buy Now · ${formatPrice(product.price)}`}
+              </MagneticButton>
 
               <div
                 className="p-4 backdrop-blur-md border text-[11px] text-white/75 space-y-1.5 leading-relaxed"

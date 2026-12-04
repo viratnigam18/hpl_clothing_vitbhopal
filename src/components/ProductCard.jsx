@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { DEFAULT_JERSEY_STYLE, formatPrice } from '@/data/mockData';
-import { useCartStore } from '@/store/cartStore';
+import { formatPrice } from '@/data/mockData';
 import { useTransitionStore } from '@/store/transitionStore';
 
 /**
  * ProductCard — Minimal editorial garment card with staggered scroll reveal,
- * smooth image zoom, front/back crossfade, elevation lift, and tactile quick-add.
+ * smooth image zoom, front/back crossfade, and elevation lift.
  */
 export default function ProductCard({
   product,
@@ -17,10 +16,8 @@ export default function ProductCard({
   dark = false,
 }) {
   const prefersReduced = useReducedMotion();
-  const addItem = useCartStore((s) => s.addItem);
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
 
-  const [addedFeedback, setAddedFeedback] = useState(false);
   const [showBackOnMobile, setShowBackOnMobile] = useState(false);
 
   const teamColor = product.team?.color_hex || '#111111';
@@ -28,13 +25,6 @@ export default function ProductCard({
     product.images?.[0]?.url ||
     `https://placehold.co/600x800/f2f1ec/111111?text=${encodeURIComponent(product.name)}`;
   const backImage = product.images?.[1]?.url;
-
-  const handleQuickAdd = (e, size = 'L') => {
-    e.stopPropagation();
-    addItem(product, DEFAULT_JERSEY_STYLE, size, 1, false);
-    setAddedFeedback(true);
-    setTimeout(() => setAddedFeedback(false), 1400);
-  };
 
   const handleQuickView = (e) => {
     e.stopPropagation();
@@ -120,25 +110,17 @@ export default function ProductCard({
           )}
         </div>
 
-        {/* Desktop Hover Overlay: Quick Add & Quick View */}
+        {/* Desktop Hover Overlay: Quick View */}
         <div
           className="hidden sm:flex absolute inset-x-3 bottom-3 z-20 flex-col gap-1.5 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="grid grid-cols-2 gap-1.5 bg-white/95 backdrop-blur-md p-1.5 border border-[#e5e4df] shadow-lg">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={(e) => handleQuickAdd(e, 'L')}
-              className="py-2 px-2 bg-[#111111] text-white text-[10px] uppercase tracking-[0.14em] font-medium hover:bg-[#2c2c2a] transition-colors"
-            >
-              {addedFeedback ? 'Added ✓' : '+ Quick Add'}
-            </motion.button>
+          <div className="bg-white/95 backdrop-blur-md p-1.5 border border-[#e5e4df] shadow-lg">
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={handleQuickView}
-              className="py-2 px-2 bg-white text-[#111111] border border-[#e5e4df] text-[10px] uppercase tracking-[0.14em] font-medium hover:border-[#111111] transition-colors"
+              className="w-full py-2 px-2 bg-[#111111] text-white text-[10px] uppercase tracking-[0.14em] font-medium hover:bg-[#2c2c2a] transition-colors"
             >
               Quick View
             </motion.button>
@@ -172,24 +154,15 @@ export default function ProductCard({
         >
           <span>Round Neck · S–3XL</span>
           <div className="flex sm:hidden items-center gap-3">
-            <button
-              type="button"
-              onClick={(e) => handleQuickAdd(e, 'L')}
-              className={`text-[10px] uppercase tracking-[0.14em] font-medium underline underline-offset-4 ${
-                dark ? 'text-white' : 'text-[#111111]'
-              }`}
-            >
-              {addedFeedback ? 'Added ✓' : '+ Add'}
-            </button>
             {onQuickView && (
               <button
                 type="button"
                 onClick={handleQuickView}
-                className={`text-[10px] uppercase tracking-[0.14em] font-medium ${
-                  dark ? 'text-white/75' : 'text-[#52524e]'
+                className={`text-[10px] uppercase tracking-[0.14em] font-medium underline underline-offset-4 ${
+                  dark ? 'text-white/85' : 'text-[#111111]'
                 }`}
               >
-                View
+                Quick View
               </button>
             )}
           </div>

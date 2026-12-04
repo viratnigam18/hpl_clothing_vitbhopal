@@ -10,7 +10,6 @@ import {
   JERSEY_STYLES,
 } from '@/data/mockData';
 import { getEstimatedDeliveryRange } from '@/lib/orders';
-import { useCartStore } from '@/store/cartStore';
 import { useTransitionStore } from '@/store/transitionStore';
 import ProductCard from '@/components/ProductCard';
 import SectionReveal from '@/components/SectionReveal';
@@ -25,7 +24,6 @@ import PaymentModal from '@/components/PaymentModal';
  * Editorial Spotlight View when a specific team is selected or Spotlight mode is active.
  */
 function TeamSpotlightHero({ product, onBuyNow, onBackToAll }) {
-  const addItem = useCartStore((s) => s.addItem);
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
 
   const [selectedSide, setSelectedSide] = useState('front');
@@ -177,18 +175,11 @@ function TeamSpotlightHero({ product, onBuyNow, onBackToAll }) {
             <MagneticButton
               type="button"
               variant="primary"
-              onClick={() => addItem(product, selectedStyleObj, selectedSize, 1, true)}
+              onClick={() => onBuyNow(product, selectedStyleObj, selectedSize)}
               className="flex-1 py-4"
             >
-              Add to Bag · {formatPrice(product.price)}
+              Buy Now · {formatPrice(product.price)}
             </MagneticButton>
-            <button
-              type="button"
-              onClick={() => onBuyNow(product, selectedStyleObj, selectedSize)}
-              className="flex-1 py-4 bg-white text-[#111111] border border-[#111111] text-xs uppercase tracking-[0.18em] font-medium hover:bg-[#111111] hover:text-white transition-colors"
-            >
-              Direct UPI Checkout
-            </button>
             <button
               type="button"
               onClick={() => triggerTransition(product)}

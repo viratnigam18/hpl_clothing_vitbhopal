@@ -1,23 +1,18 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useCartStore } from '@/store/cartStore';
 import { useSoundStore } from '@/store/soundStore';
 import TeamWardrobe from './TeamWardrobe';
 
 /**
  * Navbar — sticky minimal editorial header that transitions background on scroll,
- * adapts to dark mode on team jersey pages, and includes Sound toggle, Cart badge & mobile drawer.
+ * adapts to dark mode on team jersey pages, and includes Sound toggle & mobile drawer.
  */
 export default function Navbar({ darkTheme = null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
-
-  const items = useCartStore((s) => s.items);
-  const openCart = useCartStore((s) => s.openCart);
-  const totalCount = items.reduce((sum, item) => sum + item.qty, 0);
 
   const soundEnabled = useSoundStore((s) => s.soundEnabled);
   const toggleSound = useSoundStore((s) => s.toggleSound);
@@ -162,7 +157,7 @@ export default function Navbar({ darkTheme = null }) {
             </a>
           </div>
 
-          {/* Right: Sound Toggle, Cart & Mobile Hamburger */}
+          {/* Right: Sound Toggle & Mobile Hamburger */}
           <div className="flex items-center gap-2.5 sm:gap-3">
             <button
               type="button"
@@ -217,44 +212,6 @@ export default function Navbar({ darkTheme = null }) {
               <span className="text-[10px] uppercase tracking-[0.14em] font-medium hidden md:inline">
                 {soundEnabled ? 'SFX' : 'Muted'}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={openCart}
-              id="nav-cart"
-              aria-label={`Open shopping bag, ${totalCount} items`}
-              className={`relative inline-flex items-center gap-2 px-3 py-1.5 border transition-colors ${
-                isDark
-                  ? 'border-white/20 bg-white/10 hover:border-white/50 text-white'
-                  : 'border-[#e5e4df] bg-white hover:border-[#111111] text-[#111111]'
-              }`}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                <line x1="3" y1="6" x2="21" y2="6" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-              <span className="text-[11px] uppercase tracking-[0.14em] font-medium hidden sm:inline">
-                Bag
-              </span>
-              <motion.span
-                key={totalCount}
-                initial={{ scale: 0.72 }}
-                animate={{ scale: 1 }}
-                transition={{ type: 'spring', stiffness: 480, damping: 20 }}
-                className={`min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center text-[10px] font-semibold transition-colors ${
-                  isDark
-                    ? totalCount > 0
-                      ? 'bg-white text-[#0a0a0a]'
-                      : 'bg-white/15 text-white/80'
-                    : totalCount > 0
-                      ? 'bg-[#111111] text-white'
-                      : 'bg-[#f2f1ec] text-[#52524e]'
-                }`}
-              >
-                {totalCount}
-              </motion.span>
             </button>
 
             {/* Mobile hamburger */}
@@ -418,28 +375,6 @@ export default function Navbar({ darkTheme = null }) {
                       }`}
                     >
                       {soundEnabled ? 'On' : 'Off'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`py-4 text-sm uppercase tracking-[0.18em] font-medium text-left flex items-center justify-between ${
-                      isDark ? 'text-white' : 'text-[#111111]'
-                    }`}
-                    onClick={() => {
-                      setMobileOpen(false);
-                      openCart();
-                    }}
-                  >
-                    <span>Shopping Bag</span>
-                    <span
-                      className={`text-xs font-semibold px-2 py-0.5 ${
-                        isDark
-                          ? 'bg-white text-[#0a0a0a]'
-                          : 'bg-[#111111] text-white'
-                      }`}
-                    >
-                      {totalCount}
                     </span>
                   </button>
                 </div>

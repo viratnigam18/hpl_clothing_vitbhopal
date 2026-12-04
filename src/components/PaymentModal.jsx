@@ -10,7 +10,6 @@ import {
   getEstimatedDeliveryRange,
   normalizeCouponCode,
 } from '@/lib/orders';
-import { useCartStore } from '@/store/cartStore';
 import CouponBox from './CouponBox';
 
 export default function PaymentModal({
@@ -19,13 +18,10 @@ export default function PaymentModal({
   product,
   selectedStyle,
   selectedSize,
-  cartItems = null,
   initialCoupon = '',
   onOrderSuccess,
 }) {
   const navigate = useNavigate();
-  const applyStoreCoupon = useCartStore((s) => s.applyCoupon);
-  const removeStoreCoupon = useCartStore((s) => s.removeCoupon);
 
   // Wizard step: 'details' | 'payment'
   const [step, setStep] = useState('details');
@@ -48,8 +44,6 @@ export default function PaymentModal({
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const isCartCheckout = Array.isArray(cartItems) && cartItems.length > 0;
-
   useEffect(() => {
     if (!isOpen) return;
     setStep('details');
@@ -59,16 +53,9 @@ export default function PaymentModal({
 
   if (!isOpen) return null;
 
-  const itemCount = isCartCheckout
-    ? cartItems.reduce((sum, item) => sum + item.qty, 0)
-    : 1;
-  const originalSubtotal = isCartCheckout
-    ? cartItems.reduce((sum, item) => sum + ((item.pricePaise || 45000) / 100) * item.qty, 0)
-    : PAYMENT_CONFIG.jerseyPrice;
-
   const pricing = calculateOrderPricing({
-    itemCount,
-    originalSubtotal,
+    itemCount: 1,
+    originalSubtotal: PAYMENT_CONFIG.jerseyPrice,
     couponCode: appliedCoupon,
   });
 
@@ -78,17 +65,11 @@ export default function PaymentModal({
       return { ok: false };
     }
     setAppliedCoupon(normalized);
-    if (isCartCheckout) {
-      applyStoreCoupon(normalized);
-    }
     return { ok: true, code: normalized };
   };
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon('');
-    if (isCartCheckout) {
-      removeStoreCoupon();
-    }
   };
 
   const handleInputChange = (e) => {
@@ -198,19 +179,6 @@ export default function PaymentModal({
         ? pricing.unitPrice
         : PAYMENT_CONFIG.jerseyPrice;
 
-      const orderItems = isCartCheckout
-        ? cartItems.map((item) => ({
-            productName: item.name,
-            teamName: item.teamName,
-            style: item.styleName,
-            size: item.size,
-            price: pricing.couponApplied
-              ? pricing.unitPrice
-              : (item.pricePaise || 45000) / 100,
-            qty: item.qty,
-          }))
-        : undefined;
-
       const order = await createOrder({
         buyerName: formData.buyerName.trim(),
         email: formData.email.trim(),
@@ -234,7 +202,6 @@ export default function PaymentModal({
               gstRate: pricing.gstRate,
             }
           : null,
-        items: orderItems,
       });
 
       onOrderSuccess?.();
@@ -250,9 +217,7 @@ export default function PaymentModal({
     }
   };
 
-  const paymentNote = isCartCheckout
-    ? `HPL Order (${itemCount} items)`
-    : `HPL ${product?.team?.name || ''} Jersey (${selectedSize || 'M'})`;
+  const paymentNote = `HPL ${product?.team?.name || ''} Jersey (${selectedSize || 'M'})`;
 
   const upiIntentUrl = `upi://pay?pa=${PAYMENT_CONFIG.upiId}&pn=${encodeURIComponent(
     PAYMENT_CONFIG.accountHolder
@@ -306,32 +271,21 @@ export default function PaymentModal({
 
           {/* Order Summary Strip */}
           <div className="px-5 sm:px-7 py-3 bg-[#f2f1ec] border-b border-[#e5e4df] flex flex-wrap items-center justify-between gap-3 text-xs">
-            {isCartCheckout ? (
-              <div className="flex flex-wrap items-center gap-2 text-[#52524e]">
-                <span className="font-medium text-[#111111]">
-                  {itemCount} Item{itemCount > 1 ? 's' : ''} in Bag:
-                </span>
-                <span className="truncate max-w-md">
-                  {cartItems.map((i) => `${i.name} (${i.size} × ${i.qty})`).join(', ')}
-                </span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2">
-                <span
-                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                  style={{ backgroundColor: product?.team?.color_hex || '#111111' }}
-                />
-                <span className="font-medium text-[#111111] truncate max-w-[170px] sm:max-w-xs">
-                  {product?.name}
-                </span>
-                <span className="text-[#8a8a84]">·</span>
-                <span className="text-[#52524e]">{selectedStyle?.name}</span>
-                <span className="text-[#8a8a84]">·</span>
-                <span className="px-2 py-0.5 bg-white font-medium text-[#111111] border border-[#e5e4df]">
-                  {selectedSize}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                style={{ backgroundColor: product?.team?.color_hex || '#111111' }}
+              />
+              <span className="font-medium text-[#111111] truncate max-w-[170px] sm:max-w-xs">
+                {product?.name}
+              </span>
+              <span className="text-[#8a8a84]">·</span>
+              <span className="text-[#52524e]">{selectedStyle?.name}</span>
+              <span className="text-[#8a8a84]">·</span>
+              <span className="px-2 py-0.5 bg-white font-medium text-[#111111] border border-[#e5e4df]">
+                {selectedSize}
+              </span>
+            </div>
             <div className="flex items-center gap-2.5 ml-auto">
               {pricing.couponApplied && (
                 <span className="text-xs text-[#8a8a84] line-through">

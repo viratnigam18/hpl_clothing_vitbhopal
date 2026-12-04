@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import CartDrawer from './CartDrawer';
 import { ScrollProgressBar } from './MotionPrimitives';
 import { getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
 
@@ -11,7 +10,7 @@ const ScrollScene3D = lazy(() => import('./ScrollScene3D'));
 
 /**
  * Layout — wraps all pages with fixed scroll-synced 3D scene, dark ambient product-page
- * team atmosphere, scroll progress bar, sticky minimal Navbar, Footer, and CartDrawer.
+ * team atmosphere, scroll progress bar, sticky minimal Navbar, and Footer.
  */
 export default function Layout() {
   const location = useLocation();
@@ -89,7 +88,6 @@ export default function Layout() {
       </AnimatePresence>
 
       <Footer darkTheme={ambientTheme} />
-      <CartDrawer />
     </div>
   );
 }

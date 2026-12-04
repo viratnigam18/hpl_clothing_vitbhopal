@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { DEFAULT_JERSEY_STYLE, formatPrice } from '@/data/mockData';
-import { useCartStore } from '@/store/cartStore';
+import { formatPrice } from '@/data/mockData';
 import { useTransitionStore } from '@/store/transitionStore';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
@@ -12,14 +11,12 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
  */
 export default function CollectionCarousel({ products = [], onQuickView }) {
   const navigate = useNavigate();
-  const addItem = useCartStore((s) => s.addItem);
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
   const prefersReduced = useReducedMotion();
 
   const viewportRef = useRef(null);
   const itemRefs = useRef([]);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [addedSlug, setAddedSlug] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
 
   // Double the products array (14 slots) so wrap-around occurs well outside the viewport
@@ -210,13 +207,6 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
     triggerTransition(product);
   };
 
-  const handleQuickAdd = (e, product) => {
-    e.stopPropagation();
-    addItem(product, DEFAULT_JERSEY_STYLE, 'L', 1, false);
-    setAddedSlug(product.slug);
-    setTimeout(() => setAddedSlug(null), 1400);
-  };
-
   const activeProduct = products[activeIndex] || products[0];
 
   return (
@@ -259,7 +249,6 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
               product.images?.[0]?.url ||
               `https://placehold.co/600x800/f2f1ec/111111?text=${encodeURIComponent(product.name)}`;
             const backImage = product.images?.[1]?.url;
-            const isAdded = addedSlug === product.slug;
 
             return (
               <article
@@ -308,15 +297,7 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
                     className="hidden sm:flex absolute inset-x-3 bottom-3 z-20 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="w-full grid grid-cols-2 gap-1.5 bg-white/95 backdrop-blur-md p-1.5 border border-[#e5e4df] shadow-lg">
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.96 }}
-                        onClick={(e) => handleQuickAdd(e, product)}
-                        className="py-2 px-2 bg-[#111111] text-white text-[10px] uppercase tracking-[0.14em] font-medium hover:bg-[#2c2c2a] transition-colors"
-                      >
-                        {isAdded ? 'Added ✓' : '+ Quick Add'}
-                      </motion.button>
+                    <div className="w-full bg-white/95 backdrop-blur-md p-1.5 border border-[#e5e4df] shadow-lg">
                       <motion.button
                         type="button"
                         whileTap={{ scale: 0.96 }}
@@ -328,7 +309,7 @@ export default function CollectionCarousel({ products = [], onQuickView }) {
                             navigate(`/products/${product.slug}`);
                           }
                         }}
-                        className="py-2 px-2 bg-white text-[#111111] border border-[#e5e4df] text-[10px] uppercase tracking-[0.14em] font-medium hover:border-[#111111] transition-colors"
+                        className="w-full py-2 px-2 bg-[#111111] text-white text-[10px] uppercase tracking-[0.14em] font-medium hover:bg-[#2c2c2a] transition-colors"
                       >
                         Quick View
                       </motion.button>

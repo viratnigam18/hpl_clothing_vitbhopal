@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DEFAULT_JERSEY_STYLE, DEFAULT_JERSEY_STYLE_ID, JERSEY_STYLES, formatPrice } from '@/data/mockData';
-import { useCartStore } from '@/store/cartStore';
 import { getEstimatedDeliveryRange } from '@/lib/orders';
 import { useTransitionStore } from '@/store/transitionStore';
 import JerseyStylePicker from './JerseyStylePicker';
@@ -9,10 +8,9 @@ import SizePicker from './SizePicker';
 import MagneticButton from './MagneticButton';
 
 /**
- * Minimal Editorial Quick-View Modal for fast cut/size selection, Add to Bag, or Direct Checkout.
+ * Minimal Editorial Quick-View Modal for fast cut/size selection and Direct Checkout.
  */
 export default function QuickViewModal({ product, isOpen, onClose, onProceedToPayment }) {
-  const addItem = useCartStore((s) => s.addItem);
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
 
   const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_JERSEY_STYLE_ID);
@@ -40,11 +38,6 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const selectedStyleObj =
     JERSEY_STYLES.find((s) => s.id === selectedStyleId && s.available !== false) ||
     DEFAULT_JERSEY_STYLE;
-
-  const handleAddToBag = () => {
-    addItem(product, selectedStyleObj, selectedSize, 1, true);
-    onClose?.();
-  };
 
   const handleDirectBuy = () => {
     onProceedToPayment?.(product, selectedStyleObj, selectedSize);
@@ -190,23 +183,14 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
 
                 {/* Actions */}
                 <div className="pt-2 space-y-2.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <MagneticButton
-                      type="button"
-                      variant="primary"
-                      onClick={handleAddToBag}
-                      className="w-full py-3.5"
-                    >
-                      Add to Bag · {formatPrice(product.price)}
-                    </MagneticButton>
-                    <button
-                      type="button"
-                      onClick={handleDirectBuy}
-                      className="w-full py-3.5 bg-white text-[#111111] border border-[#111111] text-xs uppercase tracking-[0.16em] font-medium hover:bg-[#111111] hover:text-white transition-colors"
-                    >
-                      Direct UPI Checkout
-                    </button>
-                  </div>
+                  <MagneticButton
+                    type="button"
+                    variant="primary"
+                    onClick={handleDirectBuy}
+                    className="w-full py-3.5"
+                  >
+                    Buy Now · {formatPrice(product.price)}
+                  </MagneticButton>
 
                   <button
                     type="button"
