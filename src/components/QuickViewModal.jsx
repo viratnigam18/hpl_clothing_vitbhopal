@@ -2,6 +2,11 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { DEFAULT_JERSEY_STYLE, DEFAULT_JERSEY_STYLE_ID, JERSEY_STYLES, formatPrice } from '@/data/mockData';
 import { getEstimatedDeliveryRange } from '@/lib/orders';
+import {
+  fetchLiveStockMap,
+  getEffectiveVariants,
+  getStoredStockMap,
+} from '@/lib/inventory';
 import { useTransitionStore } from '@/store/transitionStore';
 import JerseyStylePicker from './JerseyStylePicker';
 import SizePicker from './SizePicker';
@@ -16,6 +21,14 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedSide, setSelectedSide] = useState('front');
+  const [stockMap, setStockMap] = useState(() => getStoredStockMap());
+
+  useEffect(() => {
+    fetchLiveStockMap().then(setStockMap).catch(() => {});
+    const onStockUpdate = () => setStockMap(getStoredStockMap());
+    window.addEventListener('hpl:stock_updated', onStockUpdate);
+    return () => window.removeEventListener('hpl:stock_updated', onStockUpdate);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -38,9 +51,23 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const selectedStyleObj =
     JERSEY_STYLES.find((s) => s.id === selectedStyleId && s.available !== false) ||
     DEFAULT_JERSEY_STYLE;
+  const effectiveVariants = getEffectiveVariants(
+    product.slug,
+    product.variants || [],
+    stockMap
+  );
+  const selectedVar = effectiveVariants.find((v) => v.size === selectedSize);
+  const firstAvailable = effectiveVariants.find((v) => v.stock_qty > 0);
+  const activeSize =
+    selectedVar && selectedVar.stock_qty > 0
+      ? selectedSize
+      : firstAvailable?.size || '';
+  const activeVar = effectiveVariants.find((v) => v.size === activeSize);
+  const canBuy = Boolean(activeVar && activeVar.stock_qty > 0);
 
   const handleDirectBuy = () => {
-    onProceedToPayment?.(product, selectedStyleObj, selectedSize);
+    if (!canBuy) return;
+    onProceedToPayment?.(product, selectedStyleObj, activeSize);
     onClose?.();
   };
 
@@ -172,11 +199,19 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
                     <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111]">
                       02 · Select Size
                     </label>
-                    <span className="text-xs text-[#52524e]">Size {selectedSize}</span>
+                    <span className="text-xs text-[#52524e]">
+                      {activeSize
+                        ? `Size ${activeSize}${
+                            activeVar?.stock_qty > 0 && activeVar.stock_qty <= 5
+                              ? ` · Only ${activeVar.stock_qty} left`
+                              : ''
+                          }`
+                        : 'Out of Stock'}
+                    </span>
                   </div>
                   <SizePicker
-                    variants={product.variants || []}
-                    selected={selectedSize}
+                    variants={effectiveVariants}
+                    selected={activeSize}
                     onSelect={setSelectedSize}
                   />
                 </div>
@@ -186,10 +221,11 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
                   <MagneticButton
                     type="button"
                     variant="primary"
+                    disabled={!canBuy}
                     onClick={handleDirectBuy}
                     className="w-full py-3.5"
                   >
-                    Buy Now · {formatPrice(product.price)}
+                    {canBuy ? `Buy Now · ${formatPrice(product.price)}` : 'Out of Stock'}
                   </MagneticButton>
 
                   <button

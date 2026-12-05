@@ -5,9 +5,16 @@ import { motion, AnimatePresence } from 'framer-motion';
  * ImageGallery — clean editorial product viewer with front/back switch and thumbnails.
  * Adapts to sleek dark glass borders and glow when ambient dark theme is passed.
  */
-export default function ImageGallery({ images = [], accentTheme = null }) {
+export default function ImageGallery({
+  images = [],
+  accentTheme = null,
+  playerName = '',
+  playerNumber = '',
+}) {
   const [activeIndex, setActiveIndex] = useState(0);
   const isDark = Boolean(accentTheme);
+  const hasCustomBack = Boolean(playerName?.trim() || playerNumber?.trim());
+  const isBackView = activeIndex === 1 || (images.length === 1 && hasCustomBack);
 
   if (!images.length) {
     return (
@@ -61,6 +68,35 @@ export default function ImageGallery({ images = [], accentTheme = null }) {
             onDragEnd={handleDragEnd}
           />
         </AnimatePresence>
+
+        {/* Live Custom Player Name & Number Overlay on Back View */}
+        {isBackView && hasCustomBack && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-[21%] sm:top-[22%] flex flex-col items-center justify-center text-center px-6 z-10 select-none"
+          >
+            {playerName?.trim() && (
+              <span
+                className="font-heading text-lg sm:text-2xl tracking-[0.22em] uppercase text-white font-bold"
+                style={{
+                  textShadow: '0 2px 10px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)',
+                }}
+              >
+                {playerName.trim().toUpperCase()}
+              </span>
+            )}
+            {playerNumber?.trim() && (
+              <span
+                className="font-heading text-5xl sm:text-6xl leading-none font-bold text-white mt-0.5"
+                style={{
+                  textShadow: '0 3px 14px rgba(0,0,0,0.85), 0 0 2px rgba(0,0,0,0.9)',
+                }}
+              >
+                {playerNumber.trim()}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Front / Back Switch */}
         {images.length > 1 && (

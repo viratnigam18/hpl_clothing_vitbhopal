@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
 import * as XLSX from 'xlsx';
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getProductsWithDetails } from '@/data/mockData';
+import {
+  ALL_JERSEY_SIZES,
+  fetchLiveStockMap,
+  getEffectiveVariants,
+  getStoredStockMap,
+  updateSizeStock,
+} from '@/lib/inventory';
 import {
   createDiscountCoupon,
   deleteDiscountCoupon,
@@ -59,9 +67,11 @@ export default function VaultPortal() {
   const [lockoutUntil, setLockoutUntil] = useState(0);
 
   // Dashboard state
-  const [activeSection, setActiveSection] = useState('orders'); // 'orders' | 'coupons'
+  const [activeSection, setActiveSection] = useState('orders'); // 'orders' | 'coupons' | 'stock'
   const [orders, setOrders] = useState([]);
   const [coupons, setCoupons] = useState([]);
+  const [stockMap, setStockMap] = useState(() => getStoredStockMap());
+  const [savingStockKey, setSavingStockKey] = useState(null);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -110,12 +120,14 @@ export default function VaultPortal() {
   const loadOrders = useCallback(async () => {
     setLoadingOrders(true);
     try {
-      const [list, couponList] = await Promise.all([
+      const [list, couponList, liveStock] = await Promise.all([
         fetchAdminOrders(),
         fetchAllCoupons(),
+        fetchLiveStockMap(),
       ]);
       setOrders(list);
       setCoupons(couponList);
+      setStockMap(liveStock);
       setLastSyncedAt(new Date());
     } catch (err) {
       console.error('Failed to load orders:', err);
@@ -323,6 +335,37 @@ export default function VaultPortal() {
     }
   };
 
+  const handleUpdateSizeStock = async (productSlug, size, stockQty, isDisabled) => {
+    const key = `${productSlug}::${size}`;
+    setSavingStockKey(key);
+    try {
+      const updated = await updateSizeStock(productSlug, size, {
+        stockQty,
+        isDisabled,
+      });
+      setStockMap(updated);
+    } catch (err) {
+      console.error('Failed to update stock:', err);
+    } finally {
+      setSavingStockKey(null);
+    }
+  };
+
+  const handleBulkJerseyStock = async (productSlug, stockQty, isDisabled) => {
+    setSavingStockKey(`${productSlug}::ALL`);
+    try {
+      let latest = stockMap;
+      for (const size of ALL_JERSEY_SIZES) {
+        latest = await updateSizeStock(productSlug, size, { stockQty, isDisabled });
+      }
+      setStockMap(latest);
+    } catch (err) {
+      console.error('Failed to update bulk stock:', err);
+    } finally {
+      setSavingStockKey(null);
+    }
+  };
+
   const couponUsageCounts = useMemo(() => {
     const counts = {};
     orders.forEach((o) => {
@@ -363,6 +406,8 @@ export default function VaultPortal() {
         Cut: item.style || '',
         Size: item.size || '',
         Qty: item.qty || 1,
+        'Player Name': item.playerName || '',
+        'Jersey Number': item.playerNumber || '',
         'Discount Used': couponCode ? `YES (${couponCode})` : 'NO',
         'Final Paid (INR)': Number(order.totalAmount) || 0,
         'UTR Number': order.paymentDetails?.utrNumber || '',
@@ -573,6 +618,17 @@ export default function VaultPortal() {
               {activeCouponCount} Active
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveSection('stock')}
+            className={`px-4 py-2 text-xs uppercase tracking-[0.16em] font-medium border transition-colors ${
+              activeSection === 'stock'
+                ? 'bg-sky-400 text-black border-sky-400 font-semibold'
+                : 'bg-[#111114] text-white/65 border-white/10 hover:text-white hover:border-white/30'
+            }`}
+          >
+            Stock & Sizes
+          </button>
         </div>
 
         {activeSection === 'orders' ? (
@@ -745,6 +801,14 @@ export default function VaultPortal() {
                           <span className="text-white font-semibold">{item.size || 'L'}</span> ×{' '}
                           {item.qty || 1}
                         </p>
+                        {(item.playerName || item.playerNumber) && (
+                          <p className="text-[11px] font-mono text-amber-300 mt-0.5">
+                            Back:{' '}
+                            {[item.playerName, item.playerNumber ? `#${item.playerNumber}` : '']
+                              .filter(Boolean)
+                              .join(' ')}
+                          </p>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -814,7 +878,7 @@ export default function VaultPortal() {
           )}
         </div>
           </>
-        ) : (
+        ) : activeSection === 'coupons' ? (
           /* ====== DISCOUNTS & COUPONS MANAGER ====== */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Create New Discount Code */}
@@ -992,6 +1056,154 @@ export default function VaultPortal() {
                   );
                 })}
               </div>
+            </div>
+          </div>
+        ) : (
+          /* ====== LIVE SIZE STOCK CONTROL ====== */
+          <div className="space-y-4">
+            <div className="p-4 bg-[#111114] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.18em] text-sky-300 font-medium">
+                  Inventory & Size Availability
+                </p>
+                <p className="text-xs text-white/65 mt-0.5">
+                  Set stock quantity per size or click <strong className="text-white">Disable</strong> to immediately block a size (or entire jersey) on the buying page.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              {getProductsWithDetails().map((prod) => {
+                const variants = getEffectiveVariants(
+                  prod.slug,
+                  prod.variants || [],
+                  stockMap
+                );
+                const isBulkSaving = savingStockKey === `${prod.slug}::ALL`;
+
+                return (
+                  <div
+                    key={prod.slug}
+                    className="bg-[#111114] border border-white/10 p-5 space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="w-3 h-3 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: prod.team?.color_hex || '#ffffff' }}
+                        />
+                        <div>
+                          <h3 className="text-sm font-semibold text-white">
+                            {prod.name}
+                          </h3>
+                          <p className="text-[11px] text-white/50">
+                            {prod.team?.name}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isBulkSaving}
+                          onClick={() => handleBulkJerseyStock(prod.slug, 25, false)}
+                          className="px-3 py-1.5 text-[10px] uppercase tracking-wider border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15 transition-colors disabled:opacity-40"
+                        >
+                          Restock All (25)
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBulkSaving}
+                          onClick={() => handleBulkJerseyStock(prod.slug, 0, true)}
+                          className="px-3 py-1.5 text-[10px] uppercase tracking-wider border border-red-500/40 text-red-300 hover:bg-red-500/15 transition-colors disabled:opacity-40"
+                        >
+                          Disable All Sizes
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                      {variants.map((v) => {
+                        const rowKey = `${prod.slug}::${v.size}`;
+                        const isSaving = savingStockKey === rowKey;
+                        const isDisabled = v.is_disabled || v.stock_qty <= 0;
+
+                        return (
+                          <div
+                            key={v.size}
+                            className={`p-3 border space-y-2 ${
+                              isDisabled
+                                ? 'bg-red-500/5 border-red-500/25'
+                                : v.raw_stock_qty <= 5
+                                  ? 'bg-amber-500/5 border-amber-500/30'
+                                  : 'bg-black/35 border-white/10'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-white">
+                                {v.size}
+                              </span>
+                              <span
+                                className={`text-[9px] uppercase tracking-wider font-medium ${
+                                  isDisabled
+                                    ? 'text-red-300'
+                                    : v.raw_stock_qty <= 5
+                                      ? 'text-amber-300'
+                                      : 'text-emerald-300'
+                                }`}
+                              >
+                                {v.is_disabled
+                                  ? 'Disabled'
+                                  : v.raw_stock_qty <= 0
+                                    ? 'Out'
+                                    : `${v.raw_stock_qty} left`}
+                              </span>
+                            </div>
+
+                            <input
+                              type="number"
+                              min="0"
+                              max="999"
+                              value={v.raw_stock_qty}
+                              disabled={isSaving}
+                              onChange={(e) =>
+                                handleUpdateSizeStock(
+                                  prod.slug,
+                                  v.size,
+                                  Math.max(0, Number(e.target.value || 0)),
+                                  v.is_disabled
+                                )
+                              }
+                              aria-label={`${prod.name} size ${v.size} stock quantity`}
+                              className="w-full px-2 py-1 bg-black/60 border border-white/15 text-xs text-white font-mono focus:outline-none focus:border-sky-400"
+                            />
+
+                            <button
+                              type="button"
+                              disabled={isSaving}
+                              onClick={() =>
+                                handleUpdateSizeStock(
+                                  prod.slug,
+                                  v.size,
+                                  v.raw_stock_qty > 0 ? v.raw_stock_qty : 10,
+                                  !v.is_disabled
+                                )
+                              }
+                              className={`w-full py-1 text-[10px] uppercase tracking-wider font-medium border transition-colors ${
+                                v.is_disabled
+                                  ? 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/15'
+                                  : 'border-red-500/35 text-red-300 hover:bg-red-500/15'
+                              }`}
+                            >
+                              {v.is_disabled ? 'Enable' : 'Disable'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

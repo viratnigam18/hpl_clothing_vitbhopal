@@ -120,6 +120,14 @@ export default function OrderConfirmation() {
                           <p className="text-[#52524e] mt-0.5">
                             {item.style} · Size {item.size} · Qty {item.qty}
                           </p>
+                          {(item.playerName || item.playerNumber) && (
+                            <p className="text-[#111111] font-mono text-[11px] mt-0.5">
+                              Custom Back:{' '}
+                              {[item.playerName, item.playerNumber ? `#${item.playerNumber}` : '']
+                                .filter(Boolean)
+                                .join(' ')}
+                            </p>
+                          )}
                         </div>
                         <span className="font-medium text-sm text-[#111111]">
                           {formatINR(item.price * item.qty)}

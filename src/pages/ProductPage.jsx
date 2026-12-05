@@ -11,6 +11,11 @@ import {
 } from '@/data/mockData';
 import { getTeamAmbientTheme, getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
 import { getEstimatedDeliveryRange } from '@/lib/orders';
+import {
+  fetchLiveStockMap,
+  getEffectiveVariants,
+  getStoredStockMap,
+} from '@/lib/inventory';
 import { playMascotSound, stopMascotSound } from '@/lib/mascotAudio';
 import { useSoundStore } from '@/store/soundStore';
 import { useTransitionStore } from '@/store/transitionStore';
@@ -30,17 +35,29 @@ export default function ProductPage() {
 
   const [selectedStyle, setSelectedStyle] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
+  const [playerName, setPlayerName] = useState('');
+  const [playerNumber, setPlayerNumber] = useState('');
+  const [stockMap, setStockMap] = useState(() => getStoredStockMap());
   const [isBuyHovered, setIsBuyHovered] = useState(false);
   const [paymentModalState, setPaymentModalState] = useState({
     isOpen: false,
     product: null,
     style: null,
     size: 'L',
+    playerName: '',
+    playerNumber: '',
   });
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
   const { products: allProducts } = useProducts();
   const otherProducts = allProducts.filter((p) => p.slug !== slug).slice(0, 4);
+
+  useEffect(() => {
+    fetchLiveStockMap().then(setStockMap).catch(() => {});
+    const onStockUpdate = () => setStockMap(getStoredStockMap());
+    window.addEventListener('hpl:stock_updated', onStockUpdate);
+    return () => window.removeEventListener('hpl:stock_updated', onStockUpdate);
+  }, []);
 
   useEffect(() => {
     if (!product?.team?.slug) return undefined;
@@ -78,8 +95,19 @@ export default function ProductPage() {
     );
   }
 
-  const selectedVariant = product.variants?.find((v) => v.size === selectedSize);
-  const canBuy = selectedVariant && selectedVariant.stock_qty > 0 && !!selectedStyle;
+  const effectiveVariants = getEffectiveVariants(
+    product.slug,
+    product.variants || [],
+    stockMap
+  );
+  const selectedVariant = effectiveVariants.find((v) => v.size === selectedSize);
+  const firstAvailableVariant = effectiveVariants.find((v) => v.stock_qty > 0);
+  const activeSize =
+    selectedVariant && selectedVariant.stock_qty > 0
+      ? selectedSize
+      : firstAvailableVariant?.size || '';
+  const activeVariant = effectiveVariants.find((v) => v.size === activeSize);
+  const canBuy = Boolean(activeVariant && activeVariant.stock_qty > 0 && selectedStyle);
   const ambientTheme =
     getTeamAmbientTheme(product.team?.slug) || getTeamAmbientThemeByProductSlug(slug);
   const teamGlow = ambientTheme?.accentBright || '#ffffff';
@@ -93,7 +121,9 @@ export default function ProductPage() {
       isOpen: true,
       product,
       style: selectedStyleObj,
-      size: selectedSize,
+      size: activeSize,
+      playerName: playerName.trim().toUpperCase(),
+      playerNumber: playerNumber.trim(),
     });
   };
 
@@ -141,6 +171,8 @@ export default function ProductPage() {
               key={product.id}
               images={product.images || []}
               accentTheme={ambientTheme}
+              playerName={playerName}
+              playerNumber={playerNumber}
             />
           </motion.div>
 
@@ -213,21 +245,60 @@ export default function ProductPage() {
             </div>
 
             {/* Size Picker */}
-            <div className="mb-7">
+            <div className="mb-6">
               <div className="flex items-center justify-between mb-2.5">
                 <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/90">
                   02 · Select Size
                 </p>
                 <span className="text-xs font-medium" style={{ color: teamGlow }}>
-                  {selectedSize ? `Size ${selectedSize}` : 'Select a size'}
+                  {activeSize
+                    ? `Size ${activeSize}${
+                        activeVariant?.stock_qty > 0 && activeVariant.stock_qty <= 5
+                          ? ` · Only ${activeVariant.stock_qty} left`
+                          : ''
+                      }`
+                    : 'Out of Stock'}
                 </span>
               </div>
               <SizePicker
-                variants={product.variants || []}
-                selected={selectedSize}
+                variants={effectiveVariants}
+                selected={activeSize}
                 onSelect={setSelectedSize}
                 accentTheme={ambientTheme}
               />
+            </div>
+
+            {/* Back Customization: Player Name & Number */}
+            <div className="mb-7">
+              <div className="flex items-center justify-between mb-2.5">
+                <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-white/90">
+                  03 · Player Name & Number (Optional)
+                </p>
+                <span className="text-[10px] uppercase tracking-wider text-white/55">
+                  Switch to Back to Preview
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  maxLength={14}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, ''))}
+                  placeholder="PLAYER NAME (e.g. VIRAT)"
+                  aria-label="Custom player name on jersey back"
+                  className="col-span-2 px-3.5 py-2.5 bg-white/[0.06] border border-white/15 text-white text-xs font-mono uppercase placeholder:text-white/35 focus:outline-none focus:border-white/50"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={2}
+                  value={playerNumber}
+                  onChange={(e) => setPlayerNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                  placeholder="NO. (18)"
+                  aria-label="Custom jersey number"
+                  className="px-3.5 py-2.5 bg-white/[0.06] border border-white/15 text-white text-xs font-mono text-center placeholder:text-white/35 focus:outline-none focus:border-white/50"
+                />
+              </div>
             </div>
 
             {/* Actions */}
@@ -255,9 +326,9 @@ export default function ProductPage() {
                 }
                 className="w-full py-4 font-semibold transition-shadow duration-300"
               >
-                {!selectedSize
-                  ? 'Select a Size'
-                  : selectedVariant?.stock_qty === 0
+                {!activeSize
+                  ? 'All Sizes Out of Stock'
+                  : activeVariant?.stock_qty === 0
                     ? 'Out of Stock'
                     : `Buy Now · ${formatPrice(product.price)}`}
               </MagneticButton>
@@ -337,6 +408,8 @@ export default function ProductPage() {
           product={paymentModalState.product}
           selectedStyle={paymentModalState.style}
           selectedSize={paymentModalState.size}
+          playerName={paymentModalState.playerName}
+          playerNumber={paymentModalState.playerNumber}
         />
 
         <QuickViewModal

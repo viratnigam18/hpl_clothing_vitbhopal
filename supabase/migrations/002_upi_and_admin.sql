@@ -33,6 +33,8 @@ alter table orders add column if not exists screenshot_url text;
 alter table orders add column if not exists coupon_code text;
 alter table orders add column if not exists base_subtotal int;
 alter table orders add column if not exists gst_amount int;
+alter table orders add column if not exists player_name text;
+alter table orders add column if not exists player_number text;
 
 create index if not exists idx_orders_order_number on orders(order_number);
 create index if not exists idx_orders_created_at on orders(created_at desc);
@@ -190,3 +192,66 @@ create policy "Admin can delete coupons"
   for delete
   to authenticated
   using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
+
+-- ============================================================
+-- LIVE SIZE STOCK CONTROL TABLE
+-- ============================================================
+create table if not exists jersey_stock (
+  id uuid primary key default gen_random_uuid(),
+  product_slug text not null,
+  size text not null,
+  stock_qty int not null default 25 check (stock_qty >= 0),
+  is_disabled boolean not null default false,
+  updated_at timestamptz default now(),
+  unique (product_slug, size)
+);
+
+alter table jersey_stock enable row level security;
+
+drop policy if exists "Anyone can read jersey stock" on jersey_stock;
+drop policy if exists "Admin can insert jersey stock" on jersey_stock;
+drop policy if exists "Admin can update jersey stock" on jersey_stock;
+drop policy if exists "Admin can delete jersey stock" on jersey_stock;
+
+create policy "Anyone can read jersey stock"
+  on jersey_stock
+  for select
+  to anon, authenticated
+  using (true);
+
+create policy "Admin can insert jersey stock"
+  on jersey_stock
+  for insert
+  to authenticated
+  with check ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
+
+create policy "Admin can update jersey stock"
+  on jersey_stock
+  for update
+  to authenticated
+  using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin')
+  with check ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
+
+create policy "Admin can delete jersey stock"
+  on jersey_stock
+  for delete
+  to authenticated
+  using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
+
+create or replace function decrement_jersey_stock(p_product_slug text, p_size text, p_qty int default 1)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update jersey_stock
+  set stock_qty = greatest(0, stock_qty - greatest(1, p_qty)),
+      updated_at = now()
+  where product_slug = p_product_slug
+    and size = p_size;
+end;
+$$;
+
+revoke all on function decrement_jersey_stock(text, text, int) from public;
+grant execute on function decrement_jersey_stock(text, text, int) to anon, authenticated;

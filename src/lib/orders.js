@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 import { DEFAULT_JERSEY_STYLE } from '@/data/mockData';
+import { decrementOrderStock } from './inventory';
 
 export const PAYMENT_CONFIG = {
   accountHolder: 'Hostel Events',
@@ -438,6 +439,8 @@ function normalizeSupabaseOrder(row) {
         teamName: row.team_name || 'HPL',
         style: row.jersey_style || DEFAULT_JERSEY_STYLE.name,
         size: row.size || 'L',
+        playerName: row.player_name || '',
+        playerNumber: row.player_number || '',
         price: firstPrice,
         qty: row.qty || 1,
       },
@@ -552,6 +555,8 @@ export async function createOrder(orderPayload) {
         teamName: orderPayload.teamName || 'HPL',
         style: orderPayload.style || DEFAULT_JERSEY_STYLE.name,
         size: orderPayload.size || 'L',
+        playerName: orderPayload.playerName || '',
+        playerNumber: orderPayload.playerNumber || '',
         price: orderPayload.price || PAYMENT_CONFIG.jerseyPrice,
         qty: orderPayload.qty || 1,
       },
@@ -607,6 +612,8 @@ export async function createOrder(orderPayload) {
           jersey_style: firstItem.style || DEFAULT_JERSEY_STYLE.name,
           size: firstItem.size || 'L',
           qty: firstItem.qty || 1,
+          player_name: firstItem.playerName || null,
+          player_number: firstItem.playerNumber || null,
           utr_number: newOrder.paymentDetails.utrNumber,
           screenshot_url: resolvedScreenshotUrl || null,
           coupon_code: newOrder.pricing?.couponCode || null,
@@ -626,6 +633,15 @@ export async function createOrder(orderPayload) {
     } catch (sbErr) {
       console.warn('Supabase sync skipped/failed:', sbErr);
     }
+  }
+
+  // 2b. Decrement live size stock if tracked
+  if (orderPayload.productSlug) {
+    decrementOrderStock(
+      orderPayload.productSlug,
+      orderPayload.size || 'L',
+      orderPayload.qty || 1
+    ).catch(() => {});
   }
 
   // 3. Emit custom event for future email automation hooks

@@ -19,6 +19,8 @@ export default function PaymentModal({
   product,
   selectedStyle,
   selectedSize,
+  playerName = '',
+  playerNumber = '',
   initialCoupon = '',
   onOrderSuccess,
 }) {
@@ -207,9 +209,12 @@ export default function PaymentModal({
         utrNumber: formData.utrNumber.trim(),
         screenshotUrl: screenshotPreview,
         productName: product?.name || 'HPL Jersey',
+        productSlug: product?.slug || '',
         teamName: product?.team?.name || 'HPL',
         style: styleName,
         size: selectedSize || 'M',
+        playerName: playerName || '',
+        playerNumber: playerNumber || '',
         price: resolvedUnitPrice,
         totalAmount: pricing.finalTotal,
         pricing: pricing.couponApplied
@@ -306,6 +311,14 @@ export default function PaymentModal({
               <span className="px-2 py-0.5 bg-white font-medium text-[#111111] border border-[#e5e4df]">
                 {selectedSize}
               </span>
+              {(playerName || playerNumber) && (
+                <>
+                  <span className="text-[#8a8a84]">·</span>
+                  <span className="px-2 py-0.5 bg-white font-mono text-[11px] font-medium text-[#111111] border border-[#e5e4df]">
+                    {[playerName, playerNumber ? `#${playerNumber}` : ''].filter(Boolean).join(' ')}
+                  </span>
+                </>
+              )}
             </div>
             <div className="flex items-center gap-2.5 ml-auto">
               {pricing.couponApplied && (
@@ -451,7 +464,7 @@ export default function PaymentModal({
                     {pricing.couponApplied ? (
                       <>
                         <div className="flex justify-between text-[#52524e]">
-                          <span>Discounted Base Price ({itemCount} {itemCount > 1 ? 'jerseys' : 'jersey'})</span>
+                          <span>Discounted Base Price (1 jersey)</span>
                           <span className="flex items-center gap-2">
                             <span className="line-through text-[#8a8a84]">
                               {formatINR(pricing.originalSubtotal)}
@@ -470,7 +483,7 @@ export default function PaymentModal({
                       </>
                     ) : (
                       <div className="flex justify-between text-[#52524e]">
-                        <span>Subtotal ({itemCount} {itemCount > 1 ? 'items' : 'item'})</span>
+                        <span>Subtotal (1 item)</span>
                         <span className="text-[#111111] font-medium">
                           {formatINR(pricing.baseSubtotal)}
                         </span>
