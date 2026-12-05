@@ -21,6 +21,8 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
   const [selectedStyleId, setSelectedStyleId] = useState(DEFAULT_JERSEY_STYLE_ID);
   const [selectedSize, setSelectedSize] = useState('L');
   const [selectedSide, setSelectedSide] = useState('front');
+  const [playerName, setPlayerName] = useState('');
+  const [playerNumber, setPlayerNumber] = useState('');
   const [stockMap, setStockMap] = useState(() => getStoredStockMap());
 
   useEffect(() => {
@@ -67,7 +69,13 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
 
   const handleDirectBuy = () => {
     if (!canBuy) return;
-    onProceedToPayment?.(product, selectedStyleObj, activeSize);
+    onProceedToPayment?.(
+      product,
+      selectedStyleObj,
+      activeSize,
+      playerName.trim().toUpperCase(),
+      playerNumber.trim()
+    );
     onClose?.();
   };
 
@@ -138,6 +146,30 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
                     alt={`${product.name} ${selectedSide}`}
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
+
+                  {selectedSide === 'back' && (playerName.trim() || playerNumber.trim()) && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-[21%] flex flex-col items-center justify-center text-center px-4 z-10 select-none"
+                    >
+                      {playerName.trim() && (
+                        <span
+                          className="font-heading text-sm sm:text-base tracking-[0.2em] uppercase text-white font-bold"
+                          style={{ textShadow: '0 2px 8px rgba(0,0,0,0.85)' }}
+                        >
+                          {playerName.trim().toUpperCase()}
+                        </span>
+                      )}
+                      {playerNumber.trim() && (
+                        <span
+                          className="font-heading text-4xl leading-none font-bold text-white mt-0.5"
+                          style={{ textShadow: '0 3px 12px rgba(0,0,0,0.85)' }}
+                        >
+                          {playerNumber.trim()}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   {backImage && (
                     <div className="absolute bottom-3 left-3 flex items-center bg-white/95 backdrop-blur-xs border border-[#e5e4df] p-0.5">
@@ -214,6 +246,41 @@ export default function QuickViewModal({ product, isOpen, onClose, onProceedToPa
                     selected={activeSize}
                     onSelect={setSelectedSize}
                   />
+                </div>
+
+                {/* Custom Player Name & Number */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#111111]">
+                      03 · Player Name & Number (Optional)
+                    </label>
+                    <span className="text-[10px] text-[#8a8a84]">Back Print</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      maxLength={14}
+                      value={playerName}
+                      onChange={(e) => {
+                        setPlayerName(e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, ''));
+                        if (backImage) setSelectedSide('back');
+                      }}
+                      placeholder="NAME (e.g. VIRAT)"
+                      className="col-span-2 px-3 py-2 bg-white border border-[#e5e4df] text-xs font-mono uppercase text-[#111111] focus:outline-none focus:border-[#111111]"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={2}
+                      value={playerNumber}
+                      onChange={(e) => {
+                        setPlayerNumber(e.target.value.replace(/[^0-9]/g, ''));
+                        if (backImage) setSelectedSide('back');
+                      }}
+                      placeholder="NO."
+                      className="px-3 py-2 bg-white border border-[#e5e4df] text-xs font-mono text-center text-[#111111] focus:outline-none focus:border-[#111111]"
+                    />
+                  </div>
                 </div>
 
                 {/* Actions */}

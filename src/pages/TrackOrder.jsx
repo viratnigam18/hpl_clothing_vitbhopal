@@ -32,7 +32,7 @@ function getStepIndex(status) {
 
 export default function TrackOrder() {
   const [orderNumber, setOrderNumber] = useState('');
-  const [regNo, setRegNo] = useState('');
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [trackedOrder, setTrackedOrder] = useState(null);
@@ -40,10 +40,10 @@ export default function TrackOrder() {
   const handleTrack = async (e) => {
     e.preventDefault();
     const cleanOrder = orderNumber.trim();
-    const cleanReg = regNo.trim();
+    const cleanEmail = email.trim();
 
-    if (cleanOrder.length < 4 || cleanReg.length < 4) {
-      setErrorMsg('Please enter both your Order ID and College Registration No.');
+    if (cleanOrder.length < 4 || !cleanEmail.includes('@')) {
+      setErrorMsg('Please enter both your Order ID and the Email ID used during purchase.');
       return;
     }
 
@@ -52,10 +52,10 @@ export default function TrackOrder() {
     setTrackedOrder(null);
 
     try {
-      const result = await trackOrderByCredentials(cleanOrder, cleanReg);
+      const result = await trackOrderByCredentials(cleanOrder, cleanEmail);
       if (!result) {
         setErrorMsg(
-          'No matching order found. Please check that both your Order ID and College ID are correct.'
+          'No matching order found. Please check that both your Order ID and Email ID are correct.'
         );
       } else {
         setTrackedOrder(result);
@@ -83,7 +83,7 @@ export default function TrackOrder() {
             Track Your Jersey
           </h1>
           <p className="text-sm text-[#52524e] max-w-md mx-auto">
-            Enter your Order ID and College Registration Number to check live verification and delivery progress.
+            Enter your Order ID and the Student Email ID used during purchase to check live verification and delivery progress.
           </p>
         </div>
 
@@ -118,18 +118,18 @@ export default function TrackOrder() {
 
             <div>
               <label className="block text-[11px] font-medium uppercase tracking-[0.14em] text-[#52524e] mb-1.5">
-                College ID / Reg No. *
+                Student Email ID *
               </label>
               <input
-                type="text"
-                value={regNo}
+                type="email"
+                value={email}
                 onChange={(e) => {
-                  setRegNo(e.target.value);
+                  setEmail(e.target.value);
                   if (errorMsg) setErrorMsg('');
                 }}
-                placeholder="e.g. 23BCE10452"
+                placeholder="student@vitbhopal.ac.in"
                 required
-                className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm font-mono uppercase focus:outline-none focus:border-[#111111] transition-colors"
+                className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
               />
             </div>
           </div>
@@ -161,6 +161,17 @@ export default function TrackOrder() {
                 <p className="text-xs text-[#52524e] mt-1">
                   {trackedOrder.productName} · {trackedOrder.style} · Size {trackedOrder.size}
                 </p>
+                {(trackedOrder.playerName || trackedOrder.playerNumber) && (
+                  <p className="text-xs font-mono text-[#111111] mt-0.5">
+                    Custom Back:{' '}
+                    {[
+                      trackedOrder.playerName,
+                      trackedOrder.playerNumber ? `#${trackedOrder.playerNumber}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                  </p>
+                )}
               </div>
 
               <div className="text-left sm:text-right">

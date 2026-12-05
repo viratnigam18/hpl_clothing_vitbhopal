@@ -416,12 +416,14 @@ export default function ProductPage() {
           product={quickViewProduct}
           isOpen={!!quickViewProduct}
           onClose={() => setQuickViewProduct(null)}
-          onProceedToPayment={(p, s, sz) =>
+          onProceedToPayment={(p, s, sz, pName, pNum) =>
             setPaymentModalState({
               isOpen: true,
               product: p,
               style: s,
               size: sz || 'L',
+              playerName: pName || '',
+              playerNumber: pNum || '',
             })
           }
         />

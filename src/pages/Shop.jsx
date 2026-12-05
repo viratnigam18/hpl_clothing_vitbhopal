@@ -209,6 +209,8 @@ export default function Shop() {
     product: null,
     style: null,
     size: 'L',
+    playerName: '',
+    playerNumber: '',
   });
 
   const { teams } = useTeams();
@@ -242,12 +244,14 @@ export default function Shop() {
     return filteredProducts[0] || allProducts[0] || null;
   }, [allProducts, filteredProducts, teamFilter]);
 
-  const handleOpenPayment = (product, styleObj, size) => {
+  const handleOpenPayment = (product, styleObj, size, playerName = '', playerNumber = '') => {
     setPaymentModalState({
       isOpen: true,
       product,
       style: styleObj,
       size: size || 'L',
+      playerName: playerName || '',
+      playerNumber: playerNumber || '',
     });
   };
 
@@ -529,6 +533,8 @@ export default function Shop() {
           product={paymentModalState.product}
           selectedStyle={paymentModalState.style}
           selectedSize={paymentModalState.size}
+          playerName={paymentModalState.playerName}
+          playerNumber={paymentModalState.playerNumber}
         />
       </div>
     </div>

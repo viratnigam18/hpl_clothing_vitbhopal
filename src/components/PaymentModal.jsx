@@ -35,9 +35,14 @@ export default function PaymentModal({
     email: '',
     phone: '',
     regNo: '',
+    hostelType: '',
     hostelBlock: '',
+    hostelWing: '',
+    otherLocation: '',
     roomNo: '',
     utrNumber: '',
+    playerName: playerName || '',
+    playerNumber: playerNumber || '',
   });
 
   const [appliedCoupon, setAppliedCoupon] = useState('');
@@ -51,12 +56,17 @@ export default function PaymentModal({
     if (!isOpen) return;
     setStep('details');
     setErrorMsg('');
+    setFormData((prev) => ({
+      ...prev,
+      playerName: playerName || prev.playerName || '',
+      playerNumber: playerNumber || prev.playerNumber || '',
+    }));
     fetchAllCoupons().finally(() => {
       const normalizedInit = normalizeCouponCode(initialCoupon);
       const found = normalizedInit ? getCouponByCode(normalizedInit) : null;
       setAppliedCoupon(found && found.isActive ? normalizedInit : '');
     });
-  }, [isOpen, initialCoupon]);
+  }, [isOpen, initialCoupon, playerName, playerNumber]);
 
   if (!isOpen) return null;
 
@@ -158,9 +168,32 @@ export default function PaymentModal({
       setErrorMsg('Please enter your College Registration No. / Student ID (needed to track your order)');
       return false;
     }
-    if (!formData.hostelBlock.trim() || !formData.roomNo.trim()) {
-      setErrorMsg('Please enter your Hostel Block and Room Number');
+    if (!formData.hostelType) {
+      setErrorMsg('Please select Boys Hostel, Girls Hostel, or Other');
       return false;
+    }
+    if (formData.hostelType === 'Other') {
+      if (!formData.otherLocation.trim()) {
+        setErrorMsg('Please specify your delivery location / address');
+        return false;
+      }
+    } else {
+      if (!formData.hostelBlock) {
+        setErrorMsg('Please select your Hostel Block');
+        return false;
+      }
+      if (formData.hostelBlock === 'Other' && !formData.otherLocation.trim()) {
+        setErrorMsg('Please specify your Hostel Block name');
+        return false;
+      }
+      if (!formData.hostelWing) {
+        setErrorMsg('Please select your Hostel Wing (A, B, C, etc.)');
+        return false;
+      }
+      if (!formData.roomNo.trim()) {
+        setErrorMsg('Please enter your Room Number');
+        return false;
+      }
     }
     setErrorMsg('');
     return true;
@@ -199,13 +232,26 @@ export default function PaymentModal({
         ? pricing.finalUnitPrice
         : PAYMENT_CONFIG.jerseyPrice;
 
+      const formattedHostel =
+        formData.hostelType === 'Other'
+          ? `Other · ${formData.otherLocation.trim()}`
+          : `${formData.hostelType} · ${
+              formData.hostelBlock === 'Other'
+                ? formData.otherLocation.trim()
+                : formData.hostelBlock
+            }${
+              formData.hostelWing && formData.hostelWing !== 'N/A'
+                ? ` · Wing ${formData.hostelWing}`
+                : ''
+            }`;
+
       const order = await createOrder({
         buyerName: formData.buyerName.trim(),
         email: formData.email.trim(),
         phone: formData.phone.trim(),
         regNo: formData.regNo.trim(),
-        hostelBlock: formData.hostelBlock.trim(),
-        roomNo: formData.roomNo.trim(),
+        hostelBlock: formattedHostel,
+        roomNo: formData.roomNo.trim() || 'N/A',
         utrNumber: formData.utrNumber.trim(),
         screenshotUrl: screenshotPreview,
         productName: product?.name || 'HPL Jersey',
@@ -213,8 +259,8 @@ export default function PaymentModal({
         teamName: product?.team?.name || 'HPL',
         style: styleName,
         size: selectedSize || 'M',
-        playerName: playerName || '',
-        playerNumber: playerNumber || '',
+        playerName: formData.playerName.trim().toUpperCase(),
+        playerNumber: formData.playerNumber.trim(),
         price: resolvedUnitPrice,
         totalAmount: pricing.finalTotal,
         pricing: pricing.couponApplied
@@ -311,11 +357,11 @@ export default function PaymentModal({
               <span className="px-2 py-0.5 bg-white font-medium text-[#111111] border border-[#e5e4df]">
                 {selectedSize}
               </span>
-              {(playerName || playerNumber) && (
+              {(formData.playerName || formData.playerNumber) && (
                 <>
                   <span className="text-[#8a8a84]">·</span>
                   <span className="px-2 py-0.5 bg-white font-mono text-[11px] font-medium text-[#111111] border border-[#e5e4df]">
-                    {[playerName, playerNumber ? `#${playerNumber}` : ''].filter(Boolean).join(' ')}
+                    {[formData.playerName, formData.playerNumber ? `#${formData.playerNumber}` : ''].filter(Boolean).join(' ')}
                   </span>
                 </>
               )}
@@ -416,35 +462,185 @@ export default function PaymentModal({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
-                      Hostel Block *
-                    </label>
-                    <input
-                      type="text"
-                      name="hostelBlock"
-                      value={formData.hostelBlock}
-                      onChange={handleInputChange}
-                      placeholder="e.g. Block 1 / Girls Hostel"
-                      required
-                      className="w-full px-3.5 py-2.5 bg-white border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
-                    />
+                {/* Hostel Delivery Details */}
+                <div className="p-4 bg-white border border-[#e5e4df] space-y-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111]">
+                    Hostel Delivery Location
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                        Hostel Category *
+                      </label>
+                      <select
+                        name="hostelType"
+                        value={formData.hostelType}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFormData((prev) => ({
+                            ...prev,
+                            hostelType: val,
+                            hostelBlock: '',
+                            hostelWing: '',
+                            otherLocation: '',
+                          }));
+                          if (errorMsg) setErrorMsg('');
+                        }}
+                        required
+                        className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                      >
+                        <option value="">Select Hostel Type</option>
+                        <option value="Boys Hostel">Boys Hostel</option>
+                        <option value="Girls Hostel">Girls Hostel</option>
+                        <option value="Other">Other (Day Scholar / Outside)</option>
+                      </select>
+                    </div>
+
+                    {formData.hostelType === 'Other' ? (
+                      <div>
+                        <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                          Specify Location / Address *
+                        </label>
+                        <input
+                          type="text"
+                          name="otherLocation"
+                          value={formData.otherLocation}
+                          onChange={handleInputChange}
+                          placeholder="e.g. Day Scholar / Kothri / Ashta"
+                          required
+                          className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                          Hostel Block *
+                        </label>
+                        <select
+                          name="hostelBlock"
+                          value={formData.hostelBlock}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                        >
+                          <option value="">Select Block</option>
+                          <option value="Block 1">Block 1</option>
+                          <option value="Block 2">Block 2</option>
+                          <option value="Block 3">Block 3</option>
+                          <option value="Block 4">Block 4</option>
+                          <option value="Block 5">Block 5</option>
+                          <option value="Block 6">Block 6</option>
+                          <option value="Block 7">Block 7</option>
+                          <option value="Block 8">Block 8</option>
+                          <option value="Other">Other Block</option>
+                        </select>
+                      </div>
+                    )}
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
-                      Room Number *
-                    </label>
-                    <input
-                      type="text"
-                      name="roomNo"
-                      value={formData.roomNo}
-                      onChange={handleInputChange}
-                      placeholder="e.g. 314"
-                      required
-                      className="w-full px-3.5 py-2.5 bg-white border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
-                    />
+                  {formData.hostelType !== 'Other' && formData.hostelBlock === 'Other' && (
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                        Specify Block Name *
+                      </label>
+                      <input
+                        type="text"
+                        name="otherLocation"
+                        value={formData.otherLocation}
+                        onChange={handleInputChange}
+                        placeholder="Enter hostel block name"
+                        required
+                        className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                      />
+                    </div>
+                  )}
+
+                  {formData.hostelType !== 'Other' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                          Hostel Wing *
+                        </label>
+                        <select
+                          name="hostelWing"
+                          value={formData.hostelWing}
+                          onChange={handleInputChange}
+                          required
+                          className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                        >
+                          <option value="">Select Wing</option>
+                          <option value="A">Wing A</option>
+                          <option value="B">Wing B</option>
+                          <option value="C">Wing C</option>
+                          <option value="D">Wing D</option>
+                          <option value="N/A">No Wing / N/A</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                          Room Number *
+                        </label>
+                        <input
+                          type="text"
+                          name="roomNo"
+                          value={formData.roomNo}
+                          onChange={handleInputChange}
+                          placeholder="e.g. 314"
+                          required
+                          className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom Player Name & Number (Back Printing) */}
+                <div className="p-4 bg-white border border-[#e5e4df] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#111111]">
+                      Custom Jersey Back Printing (Optional · Free)
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="col-span-2">
+                      <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                        Player Name
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={14}
+                        value={formData.playerName}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            playerName: e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, ''),
+                          }))
+                        }
+                        placeholder="e.g. VIRAT"
+                        className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm font-mono uppercase focus:outline-none focus:border-[#111111] transition-colors"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
+                        Number
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={2}
+                        value={formData.playerNumber}
+                        onChange={(e) =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            playerNumber: e.target.value.replace(/[^0-9]/g, ''),
+                          }))
+                        }
+                        placeholder="18"
+                        className="w-full px-3.5 py-2.5 bg-[#faf9f6] border border-[#e5e4df] text-[#111111] text-sm font-mono text-center focus:outline-none focus:border-[#111111] transition-colors"
+                      />
+                    </div>
                   </div>
                 </div>
 

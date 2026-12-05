@@ -306,14 +306,14 @@ export function getOrderByNumber(orderNumber) {
 }
 
 /**
- * Securely track a student's order using BOTH Order ID and College ID (Registration No.).
+ * Securely track a student's order using BOTH Order ID and Student Email ID.
  * Uses Supabase SECURITY DEFINER RPC `track_order` when configured, with localStorage fallback.
  */
-export async function trackOrderByCredentials(orderNumber, regNo) {
+export async function trackOrderByCredentials(orderNumber, email) {
   const cleanOrder = String(orderNumber || '').trim().toUpperCase();
-  const cleanReg = String(regNo || '').trim().toUpperCase();
+  const cleanEmail = String(email || '').trim().toLowerCase();
 
-  if (cleanOrder.length < 4 || cleanReg.length < 4) {
+  if (cleanOrder.length < 4 || !cleanEmail.includes('@')) {
     return null;
   }
 
@@ -321,7 +321,7 @@ export async function trackOrderByCredentials(orderNumber, regNo) {
     try {
       const { data, error } = await supabase.rpc('track_order', {
         p_order_number: cleanOrder,
-        p_reg_no: cleanReg,
+        p_email: cleanEmail,
       });
       if (!error && Array.isArray(data) && data.length > 0) {
         const row = data[0];
@@ -333,6 +333,8 @@ export async function trackOrderByCredentials(orderNumber, regNo) {
           style: row.jersey_style || DEFAULT_JERSEY_STYLE.name,
           size: row.size || 'L',
           qty: row.qty || 1,
+          playerName: row.player_name || '',
+          playerNumber: row.player_number || '',
           totalAmount: Math.round((row.total_amount || 0) / 100),
           couponCode: row.coupon_code || null,
           hostelBlock: row.hostel_block || '',
@@ -349,7 +351,7 @@ export async function trackOrderByCredentials(orderNumber, regNo) {
   const match = localOrders.find(
     (o) =>
       String(o.orderNumber || '').trim().toUpperCase() === cleanOrder &&
-      String(o.customer?.regNo || '').trim().toUpperCase() === cleanReg
+      String(o.customer?.email || '').trim().toLowerCase() === cleanEmail
   );
   if (!match) return null;
 
@@ -362,6 +364,8 @@ export async function trackOrderByCredentials(orderNumber, regNo) {
     style: firstItem.style || DEFAULT_JERSEY_STYLE.name,
     size: firstItem.size || 'L',
     qty: firstItem.qty || 1,
+    playerName: firstItem.playerName || '',
+    playerNumber: firstItem.playerNumber || '',
     totalAmount: match.totalAmount || PAYMENT_CONFIG.jerseyPrice,
     couponCode: match.pricing?.couponCode || null,
     hostelBlock: match.customer?.hostelBlock || '',

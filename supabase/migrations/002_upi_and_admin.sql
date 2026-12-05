@@ -79,9 +79,11 @@ create policy "Authenticated admin can update orders"
   with check ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
 
 -- ============================================================
--- SECURE ORDER TRACKING RPC (Requires BOTH Order ID + College ID)
+-- SECURE ORDER TRACKING RPC (Requires BOTH Order ID + Student Email)
 -- ============================================================
-create or replace function track_order(p_order_number text, p_reg_no text)
+drop function if exists track_order(text, text);
+
+create or replace function track_order(p_order_number text, p_email text)
 returns table (
   order_number text,
   status text,
@@ -90,6 +92,8 @@ returns table (
   jersey_style text,
   size text,
   qty int,
+  player_name text,
+  player_number text,
   total_amount int,
   coupon_code text,
   hostel_block text,
@@ -107,15 +111,17 @@ as $$
     o.jersey_style,
     o.size,
     o.qty,
+    o.player_name,
+    o.player_number,
     o.total_amount,
     o.coupon_code,
     o.hostel_block,
     o.created_at
   from orders o
   where upper(trim(o.order_number)) = upper(trim(p_order_number))
-    and upper(trim(coalesce(o.reg_no, ''))) = upper(trim(p_reg_no))
+    and lower(trim(coalesce(o.email, ''))) = lower(trim(p_email))
     and length(trim(p_order_number)) >= 4
-    and length(trim(p_reg_no)) >= 4
+    and length(trim(p_email)) >= 5
   limit 1;
 $$;
 
