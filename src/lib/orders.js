@@ -14,17 +14,185 @@ export const PAYMENT_CONFIG = {
   gstRate: 0.05, // 5% GST on apparel under ₹1,000
 };
 
+const COUPONS_STORAGE_KEY = 'hpl_coupons_v1';
+
+export const DEFAULT_COUPONS = [
+  {
+    code: 'HPL60',
+    discountType: 'fixed_price', // 'fixed_price' | 'flat_off' | 'percent_off'
+    discountValue: PAYMENT_CONFIG.couponFinalPrice, // ₹299 incl. 5% GST
+    description: 'Flat ₹299 per jersey incl. 5% GST',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00.000Z',
+  },
+];
+
+// Kept for backward compatibility; dynamically backed by getStoredCoupons()
 export const VALID_COUPONS = {
   HPL60: {
     code: 'HPL60',
+    discountType: 'fixed_price',
+    discountValue: PAYMENT_CONFIG.couponFinalPrice,
     finalUnitPrice: PAYMENT_CONFIG.couponFinalPrice,
     unitPrice: PAYMENT_CONFIG.couponBasePrice,
     gstRate: PAYMENT_CONFIG.gstRate,
+    isActive: true,
   },
 };
 
 export function normalizeCouponCode(raw = '') {
-  return String(raw).trim().toUpperCase();
+  return String(raw).trim().toUpperCase().replace(/\s+/g, '');
+}
+
+function normalizeCouponRow(row) {
+  return {
+    id: row.id || row.code,
+    code: normalizeCouponCode(row.code),
+    discountType: row.discount_type || row.discountType || 'fixed_price',
+    discountValue: Number(row.discount_value ?? row.discountValue ?? 0),
+    description: row.description || '',
+    isActive: row.is_active !== undefined ? Boolean(row.is_active) : Boolean(row.isActive ?? true),
+    createdAt: row.created_at || row.createdAt || new Date().toISOString(),
+  };
+}
+
+export function getStoredCoupons() {
+  try {
+    const raw = localStorage.getItem(COUPONS_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(DEFAULT_COUPONS));
+      return DEFAULT_COUPONS;
+    }
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_COUPONS;
+  } catch {
+    return DEFAULT_COUPONS;
+  }
+}
+
+function saveStoredCoupons(coupons) {
+  try {
+    localStorage.setItem(COUPONS_STORAGE_KEY, JSON.stringify(coupons));
+  } catch (err) {
+    console.warn('Could not persist coupons locally:', err);
+  }
+}
+
+export function getCouponByCode(rawCode) {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) return null;
+  const list = getStoredCoupons();
+  return list.find((c) => normalizeCouponCode(c.code) === code) || null;
+}
+
+export async function fetchAllCoupons() {
+  const localCoupons = getStoredCoupons();
+  if (!isSupabaseConfigured || !supabase) {
+    return localCoupons;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('coupons')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+    if (Array.isArray(data) && data.length > 0) {
+      const normalized = data.map(normalizeCouponRow);
+      saveStoredCoupons(normalized);
+      return normalized;
+    }
+    return localCoupons;
+  } catch (err) {
+    console.warn('Could not sync coupons from Supabase, using local:', err);
+    return localCoupons;
+  }
+}
+
+export async function createDiscountCoupon({ code, discountType, discountValue, description = '' }) {
+  const cleanCode = normalizeCouponCode(code);
+  const numVal = Number(discountValue);
+  if (!cleanCode || cleanCode.length < 3) {
+    throw new Error('Coupon code must be at least 3 characters');
+  }
+  if (!Number.isFinite(numVal) || numVal <= 0) {
+    throw new Error('Discount value must be greater than 0');
+  }
+  if (discountType === 'percent_off' && numVal > 95) {
+    throw new Error('Percentage discount cannot exceed 95%');
+  }
+
+  const newCoupon = {
+    code: cleanCode,
+    discountType,
+    discountValue: numVal,
+    description: description.trim(),
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('coupons').insert([
+      {
+        code: newCoupon.code,
+        discount_type: newCoupon.discountType,
+        discount_value: newCoupon.discountValue,
+        description: newCoupon.description,
+        is_active: true,
+      },
+    ]);
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(`Coupon code "${cleanCode}" already exists`);
+      }
+      console.warn('Supabase coupon insert skipped:', error.message);
+    }
+  }
+
+  const current = getStoredCoupons();
+  if (current.some((c) => normalizeCouponCode(c.code) === cleanCode)) {
+    throw new Error(`Coupon code "${cleanCode}" already exists`);
+  }
+  const updated = [newCoupon, ...current];
+  saveStoredCoupons(updated);
+  return updated;
+}
+
+export async function toggleDiscountCoupon(code, nextActive) {
+  const cleanCode = normalizeCouponCode(code);
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('coupons')
+      .update({ is_active: nextActive })
+      .eq('code', cleanCode);
+    if (error) {
+      console.warn('Supabase coupon toggle skipped:', error.message);
+    }
+  }
+
+  const updated = getStoredCoupons().map((c) =>
+    normalizeCouponCode(c.code) === cleanCode ? { ...c, isActive: nextActive } : c
+  );
+  saveStoredCoupons(updated);
+  return updated;
+}
+
+export async function deleteDiscountCoupon(code) {
+  const cleanCode = normalizeCouponCode(code);
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('coupons').delete().eq('code', cleanCode);
+    if (error) {
+      console.warn('Supabase coupon delete skipped:', error.message);
+    }
+  }
+
+  const updated = getStoredCoupons().filter(
+    (c) => normalizeCouponCode(c.code) !== cleanCode
+  );
+  saveStoredCoupons(updated);
+  return updated;
 }
 
 export function getEstimatedDeliveryRange(baseDate = new Date()) {
@@ -56,35 +224,50 @@ export function calculateOrderPricing({ itemCount = 1, originalSubtotal = null, 
   const count = Math.max(1, itemCount);
   const standardSubtotal = originalSubtotal ?? count * PAYMENT_CONFIG.jerseyPrice;
   const normalized = normalizeCouponCode(couponCode);
-  const coupon = VALID_COUPONS[normalized];
+  const coupon = normalized ? getCouponByCode(normalized) : null;
 
-  if (!coupon) {
+  if (!coupon || !coupon.isActive) {
     return {
       couponApplied: false,
       couponCode: '',
       unitPrice: PAYMENT_CONFIG.jerseyPrice,
+      finalUnitPrice: PAYMENT_CONFIG.jerseyPrice,
       baseSubtotal: standardSubtotal,
       gstRate: 0,
       gstAmount: 0,
       finalTotal: standardSubtotal,
       originalSubtotal: standardSubtotal,
+      discountSaved: 0,
     };
   }
 
-  const finalTotal = Number((count * coupon.finalUnitPrice).toFixed(2));
-  const baseSubtotal = Number((finalTotal / (1 + coupon.gstRate)).toFixed(2));
+  let finalTotal = standardSubtotal;
+  if (coupon.discountType === 'fixed_price') {
+    finalTotal = Number((count * coupon.discountValue).toFixed(2));
+  } else if (coupon.discountType === 'flat_off') {
+    finalTotal = Math.max(1, Number((standardSubtotal - coupon.discountValue).toFixed(2)));
+  } else if (coupon.discountType === 'percent_off') {
+    finalTotal = Math.max(1, Number((standardSubtotal * (1 - coupon.discountValue / 100)).toFixed(2)));
+  }
+
+  const gstRate = PAYMENT_CONFIG.gstRate;
+  const baseSubtotal = Number((finalTotal / (1 + gstRate)).toFixed(2));
   const gstAmount = Number((finalTotal - baseSubtotal).toFixed(2));
+  const finalUnitPrice = Number((finalTotal / count).toFixed(2));
+  const unitPrice = Number((baseSubtotal / count).toFixed(2));
+  const discountSaved = Math.max(0, Number((standardSubtotal - finalTotal).toFixed(2)));
 
   return {
     couponApplied: true,
     couponCode: coupon.code,
-    unitPrice: coupon.unitPrice,
-    finalUnitPrice: coupon.finalUnitPrice,
+    unitPrice,
+    finalUnitPrice,
     baseSubtotal,
-    gstRate: coupon.gstRate,
+    gstRate,
     gstAmount,
     finalTotal,
     originalSubtotal: standardSubtotal,
+    discountSaved,
   };
 }
 
@@ -122,16 +305,236 @@ export function getOrderByNumber(orderNumber) {
 }
 
 /**
+ * Securely track a student's order using BOTH Order ID and College ID (Registration No.).
+ * Uses Supabase SECURITY DEFINER RPC `track_order` when configured, with localStorage fallback.
+ */
+export async function trackOrderByCredentials(orderNumber, regNo) {
+  const cleanOrder = String(orderNumber || '').trim().toUpperCase();
+  const cleanReg = String(regNo || '').trim().toUpperCase();
+
+  if (cleanOrder.length < 4 || cleanReg.length < 4) {
+    return null;
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data, error } = await supabase.rpc('track_order', {
+        p_order_number: cleanOrder,
+        p_reg_no: cleanReg,
+      });
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const row = data[0];
+        return {
+          orderNumber: row.order_number,
+          status: row.status || 'pending_verification',
+          productName: row.product_name || 'HPL Jersey',
+          teamName: row.team_name || 'HPL',
+          style: row.jersey_style || DEFAULT_JERSEY_STYLE.name,
+          size: row.size || 'L',
+          qty: row.qty || 1,
+          totalAmount: Math.round((row.total_amount || 0) / 100),
+          couponCode: row.coupon_code || null,
+          hostelBlock: row.hostel_block || '',
+          createdAt: row.created_at,
+        };
+      }
+    } catch (err) {
+      console.warn('Supabase track_order RPC fallback to local:', err);
+    }
+  }
+
+  // Offline / localStorage fallback
+  const localOrders = getAllOrders();
+  const match = localOrders.find(
+    (o) =>
+      String(o.orderNumber || '').trim().toUpperCase() === cleanOrder &&
+      String(o.customer?.regNo || '').trim().toUpperCase() === cleanReg
+  );
+  if (!match) return null;
+
+  const firstItem = match.items?.[0] || {};
+  return {
+    orderNumber: match.orderNumber,
+    status: match.status || 'pending_verification',
+    productName: firstItem.productName || 'HPL Jersey',
+    teamName: firstItem.teamName || 'HPL',
+    style: firstItem.style || DEFAULT_JERSEY_STYLE.name,
+    size: firstItem.size || 'L',
+    qty: firstItem.qty || 1,
+    totalAmount: match.totalAmount || PAYMENT_CONFIG.jerseyPrice,
+    couponCode: match.pricing?.couponCode || null,
+    hostelBlock: match.customer?.hostelBlock || '',
+    createdAt: match.createdAt,
+  };
+}
+
+/**
+ * Upload compressed screenshot data URL to Supabase Storage bucket ('payment-screenshots').
+ * Falls back to the original dataUrl if bucket doesn't exist or upload fails.
+ */
+async function uploadScreenshotToSupabase(orderNumber, dataUrl) {
+  if (!isSupabaseConfigured || !supabase || !dataUrl || !dataUrl.startsWith('data:')) {
+    return dataUrl || null;
+  }
+  try {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    const ext = blob.type.includes('png') ? 'png' : 'jpg';
+    const filePath = `${orderNumber}-${Date.now()}.${ext}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('payment-screenshots')
+      .upload(filePath, blob, {
+        contentType: blob.type || 'image/jpeg',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      console.warn('Supabase storage upload skipped, using compressed inline image:', uploadError.message);
+      return dataUrl;
+    }
+
+    const { data: publicData } = supabase.storage
+      .from('payment-screenshots')
+      .getPublicUrl(filePath);
+
+    return publicData?.publicUrl || dataUrl;
+  } catch (err) {
+    console.warn('Screenshot upload fallback to inline image:', err);
+    return dataUrl;
+  }
+}
+
+/**
+ * Normalize a Supabase orders row into the UI order object shape
+ */
+function normalizeSupabaseOrder(row) {
+  const firstPrice = Math.round((row.total_amount || 0) / 100);
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    createdAt: row.created_at,
+    status: row.status || 'pending_verification',
+    paymentMethod: 'UPI',
+    totalAmount: firstPrice,
+    pricing: row.coupon_code
+      ? {
+          couponCode: row.coupon_code,
+          baseSubtotal: row.base_subtotal ? row.base_subtotal / 100 : firstPrice,
+          gstAmount: row.gst_amount ? row.gst_amount / 100 : 0,
+        }
+      : null,
+    customer: {
+      name: row.buyer_name || '',
+      email: row.email || '',
+      phone: row.phone || '',
+      regNo: row.reg_no || '',
+      hostelBlock: row.hostel_block || '',
+      roomNo: row.room_no || '',
+    },
+    items: [
+      {
+        productName: row.product_name || 'HPL Jersey',
+        teamName: row.team_name || 'HPL',
+        style: row.jersey_style || DEFAULT_JERSEY_STYLE.name,
+        size: row.size || 'L',
+        price: firstPrice,
+        qty: row.qty || 1,
+      },
+    ],
+    paymentDetails: {
+      upiId: PAYMENT_CONFIG.upiId,
+      utrNumber: row.utr_number || '',
+      screenshotUrl: row.screenshot_url || null,
+      accountHolder: PAYMENT_CONFIG.accountHolder,
+      bankName: PAYMENT_CONFIG.bankName,
+    },
+    source: 'supabase',
+  };
+}
+
+/**
+ * Fetch all orders for the Admin Portal (Supabase + localStorage merge)
+ */
+export async function fetchAdminOrders() {
+  const localOrders = getAllOrders().map((o) => ({ ...o, source: 'local' }));
+  if (!isSupabaseConfigured || !supabase) {
+    return localOrders;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('orders')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+
+    const remoteOrders = (data || []).map(normalizeSupabaseOrder);
+    const remoteNumbers = new Set(remoteOrders.map((o) => o.orderNumber));
+    const unsyncedLocal = localOrders.filter((o) => !remoteNumbers.has(o.orderNumber));
+    return [...remoteOrders, ...unsyncedLocal];
+  } catch (err) {
+    console.warn('Could not fetch remote orders from Supabase, falling back to local:', err);
+    return localOrders;
+  }
+}
+
+/**
+ * Update an order's verification/delivery status
+ */
+export async function updateAdminOrderStatus(orderNumber, newStatus) {
+  // 1. Always update localStorage immediately so local/unsynced orders work
+  try {
+    const orders = getAllOrders();
+    const updated = orders.map((o) =>
+      o.orderNumber === orderNumber ? { ...o, status: newStatus } : o
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  } catch (err) {
+    console.warn('Local status update failed:', err);
+  }
+
+  // 2. Sync to Supabase if configured
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase
+        .from('orders')
+        .update({ status: newStatus })
+        .eq('order_number', orderNumber);
+      if (error) {
+        console.warn('Supabase status update skipped:', error.message);
+        return { syncedRemote: false, message: error.message };
+      }
+      return { syncedRemote: true };
+    } catch (err) {
+      console.warn('Supabase status update failed:', err);
+      return { syncedRemote: false, message: err.message };
+    }
+  }
+
+  return { syncedRemote: false };
+}
+
+/**
  * Save a new order (stores in localStorage and Supabase if configured)
  */
 export async function createOrder(orderPayload) {
   const orderNumber = orderPayload.orderNumber || generateOrderNumber();
 
+  // Upload screenshot to Supabase Storage if configured
+  const resolvedScreenshotUrl = await uploadScreenshotToSupabase(
+    orderNumber,
+    orderPayload.screenshotUrl
+  );
+
   const newOrder = {
     id: `ord_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
     orderNumber,
     createdAt: new Date().toISOString(),
-    status: 'payment_submitted',
+    status: 'pending_verification',
     paymentMethod: 'UPI',
     totalAmount: orderPayload.totalAmount || PAYMENT_CONFIG.jerseyPrice,
     pricing: orderPayload.pricing || null,
@@ -156,7 +559,7 @@ export async function createOrder(orderPayload) {
     paymentDetails: {
       upiId: PAYMENT_CONFIG.upiId,
       utrNumber: orderPayload.utrNumber || '',
-      screenshotUrl: orderPayload.screenshotUrl || null,
+      screenshotUrl: resolvedScreenshotUrl || null,
       accountHolder: PAYMENT_CONFIG.accountHolder,
       bankName: PAYMENT_CONFIG.bankName,
     },
@@ -189,18 +592,37 @@ export async function createOrder(orderPayload) {
   // 2. Save to Supabase if configured
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from('orders').insert([
+      const firstItem = newOrder.items?.[0] || {};
+      const { error: insertError } = await supabase.from('orders').insert([
         {
           order_number: newOrder.orderNumber,
           buyer_name: newOrder.customer.name,
+          reg_no: newOrder.customer.regNo,
           hostel_block: newOrder.customer.hostelBlock,
           room_no: newOrder.customer.roomNo,
           phone: newOrder.customer.phone,
           email: newOrder.customer.email,
+          product_name: firstItem.productName || 'HPL Jersey',
+          team_name: firstItem.teamName || 'HPL',
+          jersey_style: firstItem.style || DEFAULT_JERSEY_STYLE.name,
+          size: firstItem.size || 'L',
+          qty: firstItem.qty || 1,
+          utr_number: newOrder.paymentDetails.utrNumber,
+          screenshot_url: resolvedScreenshotUrl || null,
+          coupon_code: newOrder.pricing?.couponCode || null,
+          base_subtotal: newOrder.pricing?.baseSubtotal
+            ? Math.round(newOrder.pricing.baseSubtotal * 100)
+            : null,
+          gst_amount: newOrder.pricing?.gstAmount
+            ? Math.round(newOrder.pricing.gstAmount * 100)
+            : null,
           total_amount: Math.round(newOrder.totalAmount * 100), // store in paise
           status: 'pending_verification',
         },
       ]);
+      if (insertError) {
+        console.warn('Supabase order insert error:', insertError.message);
+      }
     } catch (sbErr) {
       console.warn('Supabase sync skipped/failed:', sbErr);
     }

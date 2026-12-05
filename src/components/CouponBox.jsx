@@ -1,8 +1,12 @@
-import { useState } from 'react';
-import { normalizeCouponCode, VALID_COUPONS } from '@/lib/orders';
+import { useEffect, useState } from 'react';
+import {
+  fetchAllCoupons,
+  getCouponByCode,
+  normalizeCouponCode,
+} from '@/lib/orders';
 
 /**
- * Reusable minimal coupon input & applied state badge (supports HPL60).
+ * Reusable minimal coupon input & applied state badge (supports dynamic coupons).
  */
 export default function CouponBox({
   appliedCode = '',
@@ -13,10 +17,21 @@ export default function CouponBox({
   const [inputValue, setInputValue] = useState('');
   const [error, setError] = useState('');
 
+  // Sync latest active/paused coupons from Supabase when modal opens
+  useEffect(() => {
+    fetchAllCoupons().catch(() => {});
+  }, []);
+
   const handleApply = () => {
     const normalized = normalizeCouponCode(inputValue);
     if (!normalized) {
       setError('Invalid coupon code');
+      return;
+    }
+
+    const found = getCouponByCode(normalized);
+    if (found && !found.isActive) {
+      setError('This promo code is currently paused or expired');
       return;
     }
 
@@ -27,7 +42,9 @@ export default function CouponBox({
         setInputValue('');
         return;
       }
-    } else if (VALID_COUPONS[normalized]) {
+      setError(result?.message || 'Invalid coupon code');
+      return;
+    } else if (found && found.isActive) {
       setError('');
       setInputValue('');
       return;

@@ -3,10 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
   PAYMENT_CONFIG,
-  VALID_COUPONS,
   calculateOrderPricing,
   createOrder,
+  fetchAllCoupons,
   formatINR,
+  getCouponByCode,
   getEstimatedDeliveryRange,
   normalizeCouponCode,
 } from '@/lib/orders';
@@ -48,7 +49,11 @@ export default function PaymentModal({
     if (!isOpen) return;
     setStep('details');
     setErrorMsg('');
-    setAppliedCoupon(normalizeCouponCode(initialCoupon));
+    fetchAllCoupons().finally(() => {
+      const normalizedInit = normalizeCouponCode(initialCoupon);
+      const found = normalizedInit ? getCouponByCode(normalizedInit) : null;
+      setAppliedCoupon(found && found.isActive ? normalizedInit : '');
+    });
   }, [isOpen, initialCoupon]);
 
   if (!isOpen) return null;
@@ -61,8 +66,12 @@ export default function PaymentModal({
 
   const handleApplyCoupon = (rawCode) => {
     const normalized = normalizeCouponCode(rawCode);
-    if (!VALID_COUPONS[normalized]) {
-      return { ok: false };
+    const coupon = getCouponByCode(normalized);
+    if (!coupon) {
+      return { ok: false, message: 'Invalid coupon code' };
+    }
+    if (!coupon.isActive) {
+      return { ok: false, message: 'This promo code is currently paused or expired' };
     }
     setAppliedCoupon(normalized);
     return { ok: true, code: normalized };
@@ -143,6 +152,10 @@ export default function PaymentModal({
       setErrorMsg('Please enter a valid 10-digit WhatsApp/phone number');
       return false;
     }
+    if (!formData.regNo.trim() || formData.regNo.trim().length < 4) {
+      setErrorMsg('Please enter your College Registration No. / Student ID (needed to track your order)');
+      return false;
+    }
     if (!formData.hostelBlock.trim() || !formData.roomNo.trim()) {
       setErrorMsg('Please enter your Hostel Block and Room Number');
       return false;
@@ -160,8 +173,13 @@ export default function PaymentModal({
 
   const handleSubmitOrder = async (e) => {
     e.preventDefault();
-    if (!formData.utrNumber.trim()) {
-      setErrorMsg('Please enter the 12-digit UPI Transaction / UTR number from your payment app');
+    if (!formData.utrNumber.trim() || formData.utrNumber.trim().length < 6) {
+      setErrorMsg('Please enter the valid UPI Transaction / UTR number from your payment app');
+      return;
+    }
+
+    if (!screenshotPreview) {
+      setErrorMsg('Please upload your UPI payment screenshot before placing the order');
       return;
     }
 
@@ -176,7 +194,7 @@ export default function PaymentModal({
     try {
       const styleName = selectedStyle?.name || 'Round-Neck Jersey';
       const resolvedUnitPrice = pricing.couponApplied
-        ? pricing.unitPrice
+        ? pricing.finalUnitPrice
         : PAYMENT_CONFIG.jerseyPrice;
 
       const order = await createOrder({
@@ -196,10 +214,13 @@ export default function PaymentModal({
         totalAmount: pricing.finalTotal,
         pricing: pricing.couponApplied
           ? {
+              couponApplied: true,
               couponCode: pricing.couponCode,
               baseSubtotal: pricing.baseSubtotal,
               gstAmount: pricing.gstAmount,
               gstRate: pricing.gstRate,
+              originalSubtotal: pricing.originalSubtotal,
+              discountSaved: pricing.discountSaved,
             }
           : null,
       });
@@ -366,7 +387,7 @@ export default function PaymentModal({
 
                 <div>
                   <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
-                    Registration No / Student ID (Optional)
+                    College Registration No / Student ID *
                   </label>
                   <input
                     type="text"
@@ -374,8 +395,12 @@ export default function PaymentModal({
                     value={formData.regNo}
                     onChange={handleInputChange}
                     placeholder="e.g. 23BCE10452"
-                    className="w-full px-3.5 py-2.5 bg-white border border-[#e5e4df] text-[#111111] text-sm focus:outline-none focus:border-[#111111] transition-colors"
+                    required
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#e5e4df] text-[#111111] text-sm uppercase focus:outline-none focus:border-[#111111] transition-colors"
                   />
+                  <p className="text-[10px] text-[#8a8a84] mt-1">
+                    Required to verify & track your order status later.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -611,24 +636,44 @@ export default function PaymentModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-medium text-[#52524e] uppercase tracking-[0.14em] mb-1.5">
-                        Upload Payment Screenshot (Optional)
+                      <label className="block text-[11px] font-medium text-[#111111] uppercase tracking-[0.14em] mb-1.5">
+                        Upload Payment Screenshot <span className="text-red-600">*</span>{' '}
+                        <span className="text-[10px] text-[#8a8a84] normal-case tracking-normal">(Mandatory)</span>
                       </label>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={handleFileChange}
-                        className="w-full text-xs text-[#52524e] file:mr-3 file:py-2 file:px-3.5 file:border file:border-[#e5e4df] file:text-[11px] file:uppercase file:tracking-wider file:font-medium file:bg-white file:text-[#111111] hover:file:bg-[#111111] hover:file:text-white file:cursor-pointer cursor-pointer"
-                      />
-                      {screenshotPreview && (
-                        <div className="mt-2.5 w-16 h-16 border border-[#e5e4df] overflow-hidden bg-white">
-                          <img
-                            src={screenshotPreview}
-                            alt="Payment screenshot"
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                      )}
+                      <div
+                        className={`p-3 bg-white border transition-colors ${
+                          screenshotPreview ? 'border-emerald-600/60' : 'border-[#111111]/40'
+                        }`}
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          required
+                          onChange={(e) => {
+                            handleFileChange(e);
+                            if (errorMsg) setErrorMsg('');
+                          }}
+                          className="w-full text-xs text-[#52524e] file:mr-3 file:py-2 file:px-3.5 file:border file:border-[#e5e4df] file:text-[11px] file:uppercase file:tracking-wider file:font-medium file:bg-white file:text-[#111111] hover:file:bg-[#111111] hover:file:text-white file:cursor-pointer cursor-pointer"
+                        />
+                        {!screenshotPreview ? (
+                          <p className="text-[10px] text-[#8a8a84] mt-1.5">
+                            Required: upload a clear screenshot of your completed UPI payment.
+                          </p>
+                        ) : (
+                          <div className="mt-2.5 flex items-center gap-3">
+                            <div className="w-16 h-16 border border-[#e5e4df] overflow-hidden bg-white flex-shrink-0">
+                              <img
+                                src={screenshotPreview}
+                                alt="Payment screenshot"
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                            <span className="text-[11px] text-emerald-700 font-medium">
+                              Screenshot attached ✓
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="p-4 bg-white border border-[#e5e4df] space-y-2.5 text-xs">

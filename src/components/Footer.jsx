@@ -72,6 +72,14 @@ export default function Footer({ darkTheme = null }) {
             </li>
             <li>
               <Link
+                to="/track-order"
+                className={isDark ? 'hover:text-white transition-colors' : 'hover:text-[#111111] transition-colors'}
+              >
+                Track Order
+              </Link>
+            </li>
+            <li>
+              <Link
                 to="/about"
                 className={isDark ? 'hover:text-white transition-colors' : 'hover:text-[#111111] transition-colors'}
               >

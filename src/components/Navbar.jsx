@@ -45,6 +45,7 @@ export default function Navbar({ darkTheme = null }) {
   const navLinks = [
     { to: '/', label: 'Home' },
     { to: '/shop', label: 'Shop' },
+    { to: '/track-order', label: 'Track Order' },
     { to: '/about', label: 'About' },
   ];
 
