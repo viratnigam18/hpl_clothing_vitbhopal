@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useSoundStore } from '@/store/soundStore';
+import { useThemeStore } from '@/store/themeStore';
 import TeamWardrobe from './TeamWardrobe';
 
 /**
@@ -16,8 +17,10 @@ export default function Navbar({ darkTheme = null }) {
 
   const soundEnabled = useSoundStore((s) => s.soundEnabled);
   const toggleSound = useSoundStore((s) => s.toggleSound);
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
-  const isDark = Boolean(darkTheme);
+  const isDark = Boolean(darkTheme) || theme === 'dark';
 
   useEffect(() => {
     const onScroll = () => {
@@ -158,8 +161,62 @@ export default function Navbar({ darkTheme = null }) {
             </a>
           </div>
 
-          {/* Right: Sound Toggle & Mobile Hamburger */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          {/* Right: Theme Toggle, Sound Toggle & Mobile Hamburger */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              id="nav-theme-toggle"
+              aria-pressed={theme === 'dark'}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 border transition-colors ${
+                isDark
+                  ? 'border-white/25 bg-white/12 hover:border-white/50 text-white'
+                  : 'border-[#e5e4df] bg-white hover:border-[#111111] text-[#111111]'
+              }`}
+            >
+              {theme === 'dark' ? (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="4" />
+                  <line x1="12" y1="2" x2="12" y2="4" />
+                  <line x1="12" y1="20" x2="12" y2="22" />
+                  <line x1="4.93" y1="4.93" x2="6.34" y2="6.34" />
+                  <line x1="17.66" y1="17.66" x2="19.07" y2="19.07" />
+                  <line x1="2" y1="12" x2="4" y2="12" />
+                  <line x1="20" y1="12" x2="22" y2="12" />
+                  <line x1="4.93" y1="19.07" x2="6.34" y2="17.66" />
+                  <line x1="17.66" y1="6.34" x2="19.07" y2="4.93" />
+                </svg>
+              ) : (
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              )}
+              <span className="text-[10px] uppercase tracking-[0.14em] font-medium hidden md:inline">
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </span>
+            </button>
             <button
               type="button"
               onClick={toggleSound}
@@ -376,6 +433,25 @@ export default function Navbar({ darkTheme = null }) {
                       }`}
                     >
                       {soundEnabled ? 'On' : 'Off'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`py-4 text-sm uppercase tracking-[0.18em] font-medium text-left flex items-center justify-between ${
+                      isDark ? 'text-white' : 'text-[#111111]'
+                    }`}
+                    onClick={toggleTheme}
+                  >
+                    <span>Appearance</span>
+                    <span
+                      className={`text-[10px] uppercase tracking-[0.12em] px-2 py-0.5 border ${
+                        isDark
+                          ? 'border-white bg-white text-[#0a0a0a]'
+                          : 'border-[#111111] bg-[#111111] text-white'
+                      }`}
+                    >
+                      {theme === 'dark' ? 'Dark' : 'Light'}
                     </span>
                   </button>
                 </div>

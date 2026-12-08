@@ -5,6 +5,7 @@ import Navbar from './Navbar';
 import Footer from './Footer';
 import { ScrollProgressBar } from './MotionPrimitives';
 import { getTeamAmbientThemeByProductSlug } from '@/lib/teamThemes';
+import { useThemeStore } from '@/store/themeStore';
 
 const ScrollScene3D = lazy(() => import('./ScrollScene3D'));
 
@@ -14,6 +15,7 @@ const ScrollScene3D = lazy(() => import('./ScrollScene3D'));
  */
 export default function Layout() {
   const location = useLocation();
+  const theme = useThemeStore((s) => s.theme);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -23,12 +25,18 @@ export default function Layout() {
     ? location.pathname.slice('/products/'.length)
     : null;
   const ambientTheme = getTeamAmbientThemeByProductSlug(activeProductSlug);
+  const isGlobalDark = theme === 'dark';
+  const effectiveDarkTheme = ambientTheme || (isGlobalDark ? { isGlobalDark: true } : null);
 
   return (
     <div
       style={{
-        backgroundColor: ambientTheme ? ambientTheme.darkBase : '#faf9f6',
-        color: ambientTheme ? '#fafafa' : '#111111',
+        backgroundColor: ambientTheme
+          ? ambientTheme.darkBase
+          : isGlobalDark
+            ? '#09090b'
+            : '#faf9f6',
+        color: effectiveDarkTheme ? '#fafafa' : '#111111',
       }}
       className="relative min-h-screen flex flex-col transition-colors duration-500"
     >
@@ -68,11 +76,11 @@ export default function Layout() {
       </AnimatePresence>
 
       <Suspense fallback={null}>
-        <ScrollScene3D accentColor={ambientTheme?.scene3d || null} />
+        <ScrollScene3D accentColor={ambientTheme?.scene3d || (isGlobalDark ? '#d4af37' : null)} />
       </Suspense>
 
       <ScrollProgressBar accentColor={ambientTheme?.accentBright || null} />
-      <Navbar darkTheme={ambientTheme} />
+      <Navbar darkTheme={effectiveDarkTheme} />
 
       <AnimatePresence mode="wait">
         <motion.main
@@ -87,7 +95,7 @@ export default function Layout() {
         </motion.main>
       </AnimatePresence>
 
-      <Footer darkTheme={ambientTheme} />
+      <Footer darkTheme={effectiveDarkTheme} />
     </div>
   );
 }

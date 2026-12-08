@@ -156,3 +156,128 @@
     transition-duration: 0.1s !important;
   }
 }
+
+/* ============================================================
+   GLOBAL DARK THEME OVERRIDES (html.dark)
+   ============================================================ */
+html.dark {
+  color-scheme: dark;
+  --color-bg: #09090b;
+  --color-bg-card: #121216;
+  --color-bg-elevated: #18181e;
+  --color-bg-glass: rgba(9, 9, 11, 0.88);
+  --color-text-primary: #fafafa;
+  --color-text-secondary: #b4b4bc;
+  --color-text-muted: #80808a;
+  --color-border: rgba(255, 255, 255, 0.12);
+  --color-border-strong: rgba(255, 255, 255, 0.25);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2c2c34;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #42424e;
+}
+
+html.dark *:focus-visible {
+  outline: 1.5px solid #fafafa;
+}
+
+html.dark .glass-editorial {
+  background: rgba(9, 9, 11, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Editorial Surface Overrides */
+html.dark .bg-\[\#faf9f6\],
+html.dark .bg-\[\#faf9f6\]\/90,
+html.dark .bg-\[\#faf9f6\]\/92,
+html.dark .bg-\[\#faf9f6\]\/70 {
+  background-color: rgba(9, 9, 11, 0.92) !important;
+}
+
+html.dark .bg-white {
+  background-color: #131318 !important;
+}
+
+html.dark .bg-white\/70,
+html.dark .bg-white\/75,
+html.dark .bg-white\/82,
+html.dark .bg-white\/85 {
+  background-color: rgba(15, 15, 20, 0.86) !important;
+}
+
+html.dark .bg-white\/90,
+html.dark .bg-white\/92,
+html.dark .bg-white\/95 {
+  background-color: rgba(19, 19, 25, 0.94) !important;
+}
+
+html.dark .bg-\[\#f2f1ec\],
+html.dark .bg-\[\#f3f2ee\] {
+  background-color: #1a1a21 !important;
+}
+
+/* Editorial Ink Overrides */
+html.dark .text-\[\#111111\] {
+  color: #fafafa !important;
+}
+
+html.dark .text-\[\#52524e\],
+html.dark .text-\[\#6c6c67\] {
+  color: #c4c4cc !important;
+}
+
+html.dark .text-\[\#8a8a84\],
+html.dark .text-\[\#7a7a74\] {
+  color: #8f8f99 !important;
+}
+
+/* Primary Dark Buttons -> Crisp Champagne Gold Accent in Dark Mode */
+html.dark .bg-\[\#111111\] {
+  background-color: #d4af37 !important;
+  color: #09090b !important;
+  border-color: #d4af37 !important;
+}
+html.dark .bg-\[\#111111\]:hover,
+html.dark .hover\:bg-\[\#2c2c2a\]:hover {
+  background-color: #e5c158 !important;
+  color: #09090b !important;
+}
+
+/* Editorial Borders */
+html.dark .border-\[\#e5e4df\] {
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+
+html.dark .border-\[\#111111\],
+html.dark .border-\[\#cfcec7\],
+html.dark .hover\:border-\[\#111111\]:hover {
+  border-color: rgba(212, 175, 55, 0.65) !important;
+}
+
+html.dark .divide-\[\#e5e4df\] > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Carousel Edge Fade Masks */
+html.dark .from-\[\#faf9f6\] {
+  --tw-gradient-from: #09090b !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+/* Hover text overrides */
+html.dark .hover\:text-\[\#111111\]:hover {
+  color: #ffffff !important;
+}
+
+/* Coupon applied banner in dark mode */
+html.dark .bg-emerald-50\/80 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+html.dark .text-emerald-900,
+html.dark .text-emerald-900\/75 {
+  color: #6ee7b7 !important;
+}

@@ -48,6 +48,7 @@ alter table orders enable row level security;
 drop policy if exists "Anon can insert orders" on orders;
 drop policy if exists "Authenticated admin can read orders" on orders;
 drop policy if exists "Authenticated admin can update orders" on orders;
+drop policy if exists "Authenticated admin can delete orders" on orders;
 
 -- 1. Anyone (checkout customers) can INSERT a valid new order
 create policy "Anon can insert orders"
@@ -77,6 +78,13 @@ create policy "Authenticated admin can update orders"
   to authenticated
   using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin')
   with check ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
+
+-- 4. ONLY the hpl_admin account can DELETE orders
+create policy "Authenticated admin can delete orders"
+  on orders
+  for delete
+  to authenticated
+  using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'hpl_admin');
 
 -- ============================================================
 -- SECURE ORDER TRACKING RPC (Requires BOTH Order ID + Student Email)

@@ -11,6 +11,7 @@ import {
 } from '@/lib/inventory';
 import {
   createDiscountCoupon,
+  deleteAdminOrder,
   deleteDiscountCoupon,
   fetchAdminOrders,
   fetchAllCoupons,
@@ -251,11 +252,53 @@ export default function VaultPortal() {
     }
   };
 
+  const handleDeleteOrder = async (orderNumber) => {
+    if (!window.confirm(`Permanently delete order ${orderNumber}? This cannot be undone.`)) {
+      return;
+    }
+    setUpdatingOrderNo(orderNumber);
+    try {
+      await deleteAdminOrder(orderNumber);
+      setOrders((prev) => prev.filter((o) => o.orderNumber !== orderNumber));
+      if (selectedOrderImage?.orderNumber === orderNumber) {
+        setSelectedOrderImage(null);
+      }
+    } catch (err) {
+      console.error('Order delete failed:', err);
+    } finally {
+      setUpdatingOrderNo(null);
+    }
+  };
+
+  // Duplicate UTR Detection map across all orders
+  const utrCounts = useMemo(() => {
+    const counts = {};
+    orders.forEach((o) => {
+      const utr = String(o.paymentDetails?.utrNumber || '').trim().toUpperCase();
+      if (utr && utr.length >= 4) {
+        counts[utr] = (counts[utr] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [orders]);
+
+  const duplicateOrderCount = useMemo(() => {
+    return orders.filter((o) => {
+      const utr = String(o.paymentDetails?.utrNumber || '').trim().toUpperCase();
+      return utr && (utrCounts[utr] || 0) > 1;
+    }).length;
+  }, [orders, utrCounts]);
+
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       const normalizedStatus =
         order.status === 'payment_submitted' ? 'pending_verification' : order.status;
-      if (statusFilter === 'verified_or_delivered') {
+      if (statusFilter === 'duplicate_utr') {
+        const utr = String(order.paymentDetails?.utrNumber || '').trim().toUpperCase();
+        if (!utr || (utrCounts[utr] || 0) < 2) {
+          return false;
+        }
+      } else if (statusFilter === 'verified_or_delivered') {
         if (normalizedStatus !== 'verified' && normalizedStatus !== 'delivered') {
           return false;
         }
@@ -275,7 +318,7 @@ export default function VaultPortal() {
         firstItem.teamName?.toLowerCase().includes(q)
       );
     });
-  }, [orders, searchQuery, statusFilter]);
+  }, [orders, searchQuery, statusFilter, utrCounts]);
 
   const stats = useMemo(() => {
     const validOrders = orders.filter((o) => o.status !== 'cancelled');
@@ -411,6 +454,10 @@ export default function VaultPortal() {
         'Discount Used': couponCode ? `YES (${couponCode})` : 'NO',
         'Final Paid (INR)': Number(order.totalAmount) || 0,
         'UTR Number': order.paymentDetails?.utrNumber || '',
+        'Duplicate UTR': (() => {
+          const u = String(order.paymentDetails?.utrNumber || '').trim().toUpperCase();
+          return u && (utrCounts[u] || 0) > 1 ? `DUPLICATE (x${utrCounts[u]})` : 'NO';
+        })(),
         'Payment Screenshot': screenshot
           ? screenshot.startsWith('http')
             ? screenshot
@@ -702,6 +749,34 @@ export default function VaultPortal() {
           </button>
         </div>
 
+        {/* Duplicate UTR Warning Banner */}
+        {duplicateOrderCount > 0 && (
+          <div className="p-4 bg-red-500/10 border border-red-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <span className="text-red-400 text-sm font-bold leading-none mt-0.5">⚠</span>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-red-300">
+                  Duplicate UTR Detected ({duplicateOrderCount} orders)
+                </p>
+                <p className="text-xs text-red-200/75 mt-0.5">
+                  Multiple orders share the exact same UPI UTR reference number. Verify screenshots carefully before confirming.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setStatusFilter((prev) =>
+                  prev === 'duplicate_utr' ? 'all' : 'duplicate_utr'
+                )
+              }
+              className="px-3.5 py-2 bg-red-500 text-white text-[11px] uppercase tracking-[0.14em] font-semibold hover:bg-red-400 transition-colors flex-shrink-0"
+            >
+              {statusFilter === 'duplicate_utr' ? 'Show All Orders' : 'Filter Duplicates'}
+            </button>
+          </div>
+        )}
+
         {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-3">
           <input
@@ -718,6 +793,9 @@ export default function VaultPortal() {
             className="px-4 py-2.5 bg-[#111114] border border-white/15 text-xs uppercase tracking-[0.12em] text-white focus:outline-none focus:border-amber-400"
           >
             <option value="all">All Statuses</option>
+            <option value="duplicate_utr">
+              Duplicate UTR ({duplicateOrderCount})
+            </option>
             <option value="verified_or_delivered">Verified / Delivered</option>
             {STATUS_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -743,13 +821,16 @@ export default function VaultPortal() {
                   <th className="py-3.5 px-4">Jersey</th>
                   <th className="py-3.5 px-4">Payment & UTR</th>
                   <th className="py-3.5 px-4">Screenshot</th>
-                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4">Status & Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/8 text-xs">
                 {filteredOrders.map((order) => {
                   const item = order.items?.[0] || {};
                   const screenshot = order.paymentDetails?.screenshotUrl;
+                  const normUtr = String(order.paymentDetails?.utrNumber || '').trim().toUpperCase();
+                  const utrCount = normUtr ? utrCounts[normUtr] || 0 : 0;
+                  const isDuplicateUtr = utrCount > 1;
                   const currentStatus =
                     order.status === 'payment_submitted'
                       ? 'pending_verification'
@@ -759,7 +840,11 @@ export default function VaultPortal() {
                   return (
                     <tr
                       key={order.orderNumber}
-                      className="hover:bg-white/[0.02] transition-colors align-top"
+                      className={`transition-colors align-top ${
+                        isDuplicateUtr
+                          ? 'bg-red-500/[0.06] hover:bg-red-500/[0.10]'
+                          : 'hover:bg-white/[0.02]'
+                      }`}
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <p className="font-mono font-semibold text-amber-300">
@@ -827,9 +912,14 @@ export default function VaultPortal() {
                             After discount price
                           </p>
                         )}
-                        <p className="font-mono text-[11px] text-white/65 mt-0.5">
-                          UTR: {order.paymentDetails?.utrNumber || '—'}
+                        <p className="font-mono text-[11px] text-white/65 mt-0.5 flex items-center gap-1.5">
+                          <span>UTR: {order.paymentDetails?.utrNumber || '—'}</span>
                         </p>
+                        {isDuplicateUtr && (
+                          <span className="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 text-[9px] uppercase tracking-wider font-semibold bg-red-500/20 text-red-300 border border-red-500/40">
+                            ⚠ Duplicate UTR (×{utrCount})
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -855,20 +945,33 @@ export default function VaultPortal() {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <select
-                          value={currentStatus}
-                          disabled={updatingOrderNo === order.orderNumber}
-                          onChange={(e) =>
-                            handleStatusChange(order.orderNumber, e.target.value)
-                          }
-                          className={`px-2.5 py-1.5 border text-[11px] font-medium bg-[#09090b] focus:outline-none cursor-pointer ${badge.color}`}
-                        >
-                          {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value} className="bg-[#111114] text-white">
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={currentStatus}
+                            disabled={updatingOrderNo === order.orderNumber}
+                            onChange={(e) =>
+                              handleStatusChange(order.orderNumber, e.target.value)
+                            }
+                            className={`px-2.5 py-1.5 border text-[11px] font-medium bg-[#09090b] focus:outline-none cursor-pointer ${badge.color}`}
+                          >
+                            {STATUS_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value} className="bg-[#111114] text-white">
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            disabled={updatingOrderNo === order.orderNumber}
+                            onClick={() => handleDeleteOrder(order.orderNumber)}
+                            title="Delete order"
+                            aria-label={`Delete order ${order.orderNumber}`}
+                            className="px-2.5 py-1.5 border border-red-500/30 text-red-300 hover:bg-red-500/20 text-[10px] uppercase tracking-wider transition-colors disabled:opacity-40"
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1278,6 +1381,13 @@ export default function VaultPortal() {
                   className="px-4 py-2 bg-sky-500 text-black text-xs uppercase tracking-wider font-semibold hover:bg-sky-400 transition-colors"
                 >
                   Mark Delivered
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteOrder(selectedOrderImage.orderNumber)}
+                  className="px-4 py-2 bg-red-500/15 border border-red-500/40 text-red-300 text-xs uppercase tracking-wider font-semibold hover:bg-red-500/25 transition-colors"
+                >
+                  Delete
                 </button>
               </div>
             </div>

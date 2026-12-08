@@ -526,6 +526,38 @@ export async function updateAdminOrderStatus(orderNumber, newStatus) {
 }
 
 /**
+ * Admin: delete an order from localStorage and Supabase
+ */
+export async function deleteAdminOrder(orderNumber) {
+  try {
+    const orders = getAllOrders();
+    const remaining = orders.filter((o) => o.orderNumber !== orderNumber);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
+  } catch (err) {
+    console.warn('Local order delete failed:', err);
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { error } = await supabase
+        .from('orders')
+        .delete()
+        .eq('order_number', orderNumber);
+      if (error) {
+        console.warn('Supabase order delete skipped:', error.message);
+        return { syncedRemote: false, message: error.message };
+      }
+      return { syncedRemote: true };
+    } catch (err) {
+      console.warn('Supabase order delete failed:', err);
+      return { syncedRemote: false, message: err.message };
+    }
+  }
+
+  return { syncedRemote: false };
+}
+
+/**
  * Save a new order (stores in localStorage and Supabase if configured)
  */
 export async function createOrder(orderPayload) {

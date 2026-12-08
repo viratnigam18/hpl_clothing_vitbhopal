@@ -6,6 +6,7 @@ import { useTeams } from '@/hooks/useTeams';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { JERSEY_STYLES, getProductsWithDetails } from '@/data/mockData';
 import { useTransitionStore } from '@/store/transitionStore';
+import { useThemeStore } from '@/store/themeStore';
 import CollectionCarousel from '@/components/CollectionCarousel';
 import SectionReveal from '@/components/SectionReveal';
 import MagneticButton from '@/components/MagneticButton';
@@ -28,6 +29,7 @@ export default function Home() {
   const { products } = useProducts();
   const { teams } = useTeams();
   const triggerTransition = useTransitionStore((s) => s.triggerTransition);
+  const isDarkTheme = useThemeStore((s) => s.theme === 'dark');
 
   // Pick 3 unique random jerseys once per page load/mount
   const [initialHeroSlugs] = useState(() =>
@@ -98,8 +100,9 @@ export default function Home() {
           aria-hidden="true"
           className="absolute inset-0 pointer-events-none"
           style={{
-            background:
-              'radial-gradient(ellipse 68% 85% at 24% 48%, rgba(250, 249, 246, 0.9) 22%, rgba(250, 249, 246, 0.42) 68%, rgba(250, 249, 246, 0.05) 100%)',
+            background: isDarkTheme
+              ? 'radial-gradient(ellipse 68% 85% at 24% 48%, rgba(9, 9, 11, 0.88) 24%, rgba(9, 9, 11, 0.52) 68%, rgba(9, 9, 11, 0.08) 100%)'
+              : 'radial-gradient(ellipse 68% 85% at 24% 48%, rgba(250, 249, 246, 0.9) 22%, rgba(250, 249, 246, 0.42) 68%, rgba(250, 249, 246, 0.05) 100%)',
           }}
         />
 
